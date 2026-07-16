@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ProiectLicenta.Application/ProiectLicenta.Application.csproj" />
+    <Project Path="src/ProiectLicenta.Domain/ProiectLicenta.Domain.csproj" />
+    <Project Path="src/ProiectLicenta.Infrastructure/ProiectLicenta.Infrastructure.csproj" />
+    <Project Path="src/ProiectLicenta.Web/ProiectLicenta.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ProiectLicenta.Tests/ProiectLicenta.Tests.csproj" />
+  </Folder>
+</Solution>

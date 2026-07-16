@@ -1,0 +1,73 @@
+@page "/proiecte/nou"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "TenantAdmin,ProjectManager")]
+
+@using Microsoft.AspNetCore.Authorization
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Domain.Enums
+
+@inject IProiectService ProiectService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Proiect nou</PageTitle>
+
+<h1>Proiect nou</h1>
+
+<EditForm Model="model" OnValidSubmit="Salveaza" FormName="creare-proiect" class="col-lg-6">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="text-danger" />
+
+    <div class="mb-3">
+        <label class="form-label">Nume</label>
+        <InputText @bind-Value="model.Nume" class="form-control" />
+        <ValidationMessage For="() => model.Nume" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Descriere</label>
+        <InputTextArea @bind-Value="model.Descriere" class="form-control" rows="3" />
+    </div>
+
+    <div class="row">
+        <div class="col mb-3">
+            <label class="form-label">Data început</label>
+            <InputDate @bind-Value="model.DataInceput" class="form-control" />
+        </div>
+        <div class="col mb-3">
+            <label class="form-label">Data finalizare planificată</label>
+            <InputDate @bind-Value="model.DataFinalizarePlanificata" class="form-control" />
+            <ValidationMessage For="() => model.DataFinalizarePlanificata" class="text-danger" />
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col mb-3">
+            <label class="form-label">Prioritate</label>
+            <InputSelect @bind-Value="model.Prioritate" class="form-select">
+                @foreach (var p in Enum.GetValues<Prioritate>())
+                {
+                    <option value="@p">@p</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="col mb-3">
+            <label class="form-label">Buget planificat (RON)</label>
+            <InputNumber @bind-Value="model.BugetPlanificat" class="form-control" />
+            <ValidationMessage For="() => model.BugetPlanificat" class="text-danger" />
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Creează proiect</button>
+    <a href="proiecte" class="btn btn-link">Renunță</a>
+</EditForm>
+
+@code {
+    private readonly ProiectFormDto model = new();
+
+    private async Task Salveaza()
+    {
+        var proiectId = await ProiectService.CreateAsync(model);
+
+        NavigationManager.NavigateTo($"proiecte/{proiectId}");
+    }
+}

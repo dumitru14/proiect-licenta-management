@@ -1,0 +1,128 @@
+@page "/proiecte/{ProiectId:guid}"
+@rendermode InteractiveServer
+
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Application.Taskuri
+@using ProiectLicenta.Domain.Enums
+
+@inject IProiectService ProiectService
+@inject ITaskItemService TaskItemService
+
+<PageTitle>@(proiect?.Nume ?? "Proiect")</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (proiect is null)
+{
+    <div class="alert alert-danger">Nu ai acces la acest proiect (sau nu există).</div>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <h1>@proiect.Nume</h1>
+            <p class="text-muted mb-0">@proiect.Descriere</p>
+        </div>
+        @if (proiect.RolCurent == RolProiectTip.Owner)
+        {
+            <a class="btn btn-outline-secondary" href="proiecte/@ProiectId/editeaza">Editează proiect</a>
+        }
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-auto"><span class="badge bg-primary">@proiect.Status</span></div>
+        <div class="col-auto"><span class="badge bg-secondary">Prioritate: @proiect.Prioritate</span></div>
+        <div class="col-auto text-muted">Termen: @proiect.DataFinalizarePlanificata.ToString("dd.MM.yyyy")</div>
+        <div class="col-auto text-muted">Buget: @proiect.BugetPlanificat.ToString("N2") RON</div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3>Taskuri</h3>
+        @if (proiect.RolCurent is RolProiectTip.Owner or RolProiectTip.Contributor)
+        {
+            <a class="btn btn-primary btn-sm" href="proiecte/@ProiectId/taskuri/nou">+ Task nou</a>
+        }
+    </div>
+
+    @if (taskuri is null || taskuri.Count == 0)
+    {
+        <p class="text-muted">Niciun task încă.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Titlu</th>
+                        <th>Status</th>
+                        <th>Termen</th>
+                        <th>% Finalizare</th>
+                        <th>Asignat</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in taskuri)
+                    {
+                        <tr style="cursor:pointer" @onclick="() => NavigheazaLaTask(t.Id)">
+                            <td>
+                                @if (t.EsteMilestone)
+                                {
+                                    <span class="bi bi-flag-fill text-warning me-1" title="Milestone"></span>
+                                }
+                                @t.Titlu
+                            </td>
+                            <td>@t.Status</td>
+                            <td>@t.DataScadenta.ToString("dd.MM.yyyy")</td>
+                            <td>@t.ProcentFinalizare%</td>
+                            <td>@(t.AsignatNumeComplet ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid ProiectId { get; set; }
+
+    [Inject]
+    private NavigationManager NavigationManager { get; set; } = default!;
+
+    private bool seIncarca = true;
+    private ProiectDto? proiect;
+    private List<TaskItemDto>? taskuri;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await IncarcaAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!seIncarca)
+        {
+            await IncarcaAsync();
+        }
+    }
+
+    private async Task IncarcaAsync()
+    {
+        seIncarca = true;
+
+        // GetByIdAsync întoarce null dacă userul curent nu are niciun rând în RolProiect
+        // pentru acest ProiectId — asta E verificarea de acces (echivalentă policy-ului
+        // "ProiectViewer": ai acces dacă ai orice rol asignat).
+        proiect = await ProiectService.GetByIdAsync(ProiectId);
+        taskuri = proiect is null ? null : await TaskItemService.GetTaskuriByProiectAsync(ProiectId);
+
+        seIncarca = false;
+    }
+
+    private void NavigheazaLaTask(Guid taskId)
+        => NavigationManager.NavigateTo($"proiecte/{ProiectId}/taskuri/{taskId}");
+}

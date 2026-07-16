@@ -1,0 +1,259 @@
+using Microsoft.EntityFrameworkCore;
+using ProiectLicenta.Application.Common.Interfaces;
+using ProiectLicenta.Application.Taskuri;
+using ProiectLicenta.Domain.Entities;
+using ProiectLicenta.Domain.Enums;
+using ProiectLicenta.Infrastructure.Data;
+
+namespace ProiectLicenta.Infrastructure.Services;
+
+public class TaskItemService : ITaskItemService
+{
+    private readonly AppDbContext _context;
+    private readonly ICurrentUserContext _currentUserContext;
+
+    public TaskItemService(AppDbContext context, ICurrentUserContext currentUserContext)
+    {
+        _context = context;
+        _currentUserContext = currentUserContext;
+    }
+
+    public async Task<List<TaskItemDto>> GetTaskuriByProiectAsync(Guid proiectId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+
+        // Proiecția e scrisă direct în Select (nu printr-o metodă helper) ca EF Core
+        // s-o poată traduce în SQL — un apel de metodă obișnuită în interiorul unui
+        // Select pe IQueryable nu se traduce, ar pica la runtime.
+        return await _context.Taskuri
+            .Where(t => t.ProiectId == proiectId)
+            .OrderBy(t => t.DataInceput)
+            .Select(t => new TaskItemDto
+            {
+                Id = t.Id,
+                ProiectId = t.ProiectId,
+                ParentTaskId = t.ParentTaskId,
+                ParentTaskTitlu = t.ParentTask != null ? t.ParentTask.Titlu : null,
+                Titlu = t.Titlu,
+                Descriere = t.Descriere,
+                DataInceput = t.DataInceput,
+                DataScadenta = t.DataScadenta,
+                DataFinalizareReala = t.DataFinalizareReala,
+                Status = t.Status,
+                Prioritate = t.Prioritate,
+                ProcentFinalizare = t.ProcentFinalizare,
+                EsteMilestone = t.EsteMilestone,
+                OreEstimate = t.OreEstimate,
+                AsignatUtilizatorId = t.AsignatUtilizatorId,
+                AsignatNumeComplet = t.AsignatUtilizator != null
+                    ? t.AsignatUtilizator.Prenume + " " + t.AsignatUtilizator.Nume
+                    : null
+            })
+            .ToListAsync();
+    }
+
+    public async Task<TaskItemDto?> GetByIdAsync(Guid taskId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+
+        var task = await _context.Taskuri.AsNoTracking().FirstOrDefaultAsync(t => t.Id == taskId);
+        return task is null ? null : await IncarcaDtoAsync(task);
+    }
+
+    public async Task<Guid> CreateAsync(Guid proiectId, TaskItemFormDto dto)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var tenantId = _currentUserContext.TenantId!.Value;
+        var creatorUserId = _currentUserContext.UserId!.Value;
+
+        var task = new TaskItem
+        {
+            TenantId = tenantId,
+            ProiectId = proiectId,
+            ParentTaskId = dto.ParentTaskId,
+            Titlu = dto.Titlu,
+            Descriere = dto.Descriere,
+            DataInceput = dto.DataInceput,
+            DataScadenta = dto.DataScadenta,
+            Status = dto.Status,
+            Prioritate = dto.Prioritate,
+            ProcentFinalizare = dto.ProcentFinalizare,
+            EsteMilestone = dto.EsteMilestone,
+            OreEstimate = dto.OreEstimate,
+            AsignatUtilizatorId = dto.AsignatUtilizatorId,
+            CreatedBy = creatorUserId
+        };
+
+        _context.Taskuri.Add(task);
+        await _context.SaveChangesAsync();
+        return task.Id;
+    }
+
+    public async Task UpdateAsync(Guid taskId, TaskItemFormDto dto)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var modificatDe = _currentUserContext.UserId!.Value;
+
+        var task = await _context.Taskuri.FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task is null)
+        {
+            return;
+        }
+
+        task.ParentTaskId = dto.ParentTaskId;
+        task.Titlu = dto.Titlu;
+        task.Descriere = dto.Descriere;
+        task.DataInceput = dto.DataInceput;
+        task.DataScadenta = dto.DataScadenta;
+        task.Status = dto.Status;
+        task.Prioritate = dto.Prioritate;
+        task.ProcentFinalizare = dto.ProcentFinalizare;
+        task.EsteMilestone = dto.EsteMilestone;
+        task.OreEstimate = dto.OreEstimate;
+        task.AsignatUtilizatorId = dto.AsignatUtilizatorId;
+        task.UpdatedAt = DateTime.UtcNow;
+        task.ModifiedBy = modificatDe;
+
+        if (task.Status == StatusTask.Finalizat && task.DataFinalizareReala is null)
+        {
+            task.DataFinalizareReala = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task SoftDeleteAsync(Guid taskId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var stersDe = _currentUserContext.UserId!.Value;
+
+        var task = await _context.Taskuri.FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task is null)
+        {
+            return;
+        }
+
+        task.EsteSters = true;
+        task.UpdatedAt = DateTime.UtcNow;
+        task.ModifiedBy = stersDe;
+
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task<List<(Guid Id, string Titlu)>> GetTaskuriPentruSelectieAsync(Guid proiectId, Guid excludeTaskId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+
+        return await _context.Taskuri
+            .Where(t => t.ProiectId == proiectId && t.Id != excludeTaskId)
+            .OrderBy(t => t.Titlu)
+            .Select(t => new ValueTuple<Guid, string>(t.Id, t.Titlu))
+            .ToListAsync();
+    }
+
+    public async Task<List<TaskDependencyDto>> GetDependenteAsync(Guid proiectId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+
+        return await _context.DependenteTaskuri
+            .Where(d => d.PredecesorTask.ProiectId == proiectId)
+            .OrderBy(d => d.PredecesorTask.Titlu)
+            .Select(d => new TaskDependencyDto
+            {
+                Id = d.Id,
+                PredecesorTaskId = d.PredecesorTaskId,
+                PredecesorTitlu = d.PredecesorTask.Titlu,
+                SuccesorTaskId = d.SuccesorTaskId,
+                SuccesorTitlu = d.SuccesorTask.Titlu,
+                TipDependenta = d.TipDependenta,
+                IntarziereZile = d.IntarziereZile
+            })
+            .ToListAsync();
+    }
+
+    public async Task<string?> AddDependencyAsync(
+        Guid predecesorTaskId, Guid succesorTaskId, TipDependentaTask tip, int intarziereZile)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var tenantId = _currentUserContext.TenantId!.Value;
+
+        if (predecesorTaskId == succesorTaskId)
+        {
+            return "Un task nu poate depinde de el însuși.";
+        }
+
+        var existaDeja = await _context.DependenteTaskuri.AnyAsync(d =>
+            d.PredecesorTaskId == predecesorTaskId && d.SuccesorTaskId == succesorTaskId);
+        if (existaDeja)
+        {
+            return "Această dependență există deja.";
+        }
+
+        _context.DependenteTaskuri.Add(new TaskDependency
+        {
+            TenantId = tenantId,
+            PredecesorTaskId = predecesorTaskId,
+            SuccesorTaskId = succesorTaskId,
+            TipDependenta = tip,
+            IntarziereZile = intarziereZile
+        });
+
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task RemoveDependencyAsync(Guid dependencyId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+
+        var dependenta = await _context.DependenteTaskuri.FirstOrDefaultAsync(d => d.Id == dependencyId);
+        if (dependenta is null)
+        {
+            return;
+        }
+
+        _context.DependenteTaskuri.Remove(dependenta);
+        await _context.SaveChangesAsync();
+    }
+
+    private async Task<TaskItemDto> IncarcaDtoAsync(TaskItem task)
+    {
+        string? parentTitlu = null;
+        if (task.ParentTaskId is not null)
+        {
+            parentTitlu = await _context.Taskuri
+                .Where(t => t.Id == task.ParentTaskId)
+                .Select(t => t.Titlu)
+                .FirstOrDefaultAsync();
+        }
+
+        string? asignatNume = null;
+        if (task.AsignatUtilizatorId is not null)
+        {
+            asignatNume = await _context.Users
+                .Where(u => u.Id == task.AsignatUtilizatorId)
+                .Select(u => u.Prenume + " " + u.Nume)
+                .FirstOrDefaultAsync();
+        }
+
+        return new TaskItemDto
+        {
+            Id = task.Id,
+            ProiectId = task.ProiectId,
+            ParentTaskId = task.ParentTaskId,
+            ParentTaskTitlu = parentTitlu,
+            Titlu = task.Titlu,
+            Descriere = task.Descriere,
+            DataInceput = task.DataInceput,
+            DataScadenta = task.DataScadenta,
+            DataFinalizareReala = task.DataFinalizareReala,
+            Status = task.Status,
+            Prioritate = task.Prioritate,
+            ProcentFinalizare = task.ProcentFinalizare,
+            EsteMilestone = task.EsteMilestone,
+            OreEstimate = task.OreEstimate,
+            AsignatUtilizatorId = task.AsignatUtilizatorId,
+            AsignatNumeComplet = asignatNume
+        };
+    }
+}

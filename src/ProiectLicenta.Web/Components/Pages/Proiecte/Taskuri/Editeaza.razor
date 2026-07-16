@@ -1,0 +1,325 @@
+@page "/proiecte/{ProiectId:guid}/taskuri/{TaskId:guid}"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Taskuri
+@using ProiectLicenta.Application.Utilizatori
+@using ProiectLicenta.Domain.Enums
+
+@inject ITaskItemService TaskItemService
+@inject IUserDirectoryService UserDirectoryService
+@inject IAuthorizationService AuthorizationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>@(task?.Titlu ?? "Task")</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (task is null)
+{
+    <div class="alert alert-danger">Nu ai acces la acest task (sau nu există).</div>
+}
+else
+{
+    <h1>@task.Titlu</h1>
+    @if (!poateEdita)
+    {
+        <div class="alert alert-info">Ai doar drepturi de vizualizare (Viewer) pe acest proiect.</div>
+    }
+
+    <EditForm Model="model" OnValidSubmit="Salveaza" FormName="editare-task" class="col-lg-7">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+        <fieldset disabled="@(!poateEdita)">
+            <div class="mb-3">
+                <label class="form-label">Titlu</label>
+                <InputText @bind-Value="model.Titlu" class="form-control" />
+                <ValidationMessage For="() => model.Titlu" class="text-danger" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Descriere</label>
+                <InputTextArea @bind-Value="model.Descriere" class="form-control" rows="3" />
+            </div>
+
+            <div class="row">
+                <div class="col mb-3">
+                    <label class="form-label">Data început</label>
+                    <InputDate @bind-Value="model.DataInceput" class="form-control" />
+                </div>
+                <div class="col mb-3">
+                    <label class="form-label">Data scadentă</label>
+                    <InputDate @bind-Value="model.DataScadenta" class="form-control" />
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col mb-3">
+                    <label class="form-label">Status</label>
+                    <InputSelect @bind-Value="model.Status" class="form-select">
+                        @foreach (var s in Enum.GetValues<StatusTask>())
+                        {
+                            <option value="@s">@s</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col mb-3">
+                    <label class="form-label">Prioritate</label>
+                    <InputSelect @bind-Value="model.Prioritate" class="form-select">
+                        @foreach (var p in Enum.GetValues<Prioritate>())
+                        {
+                            <option value="@p">@p</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col mb-3">
+                    <label class="form-label">% Finalizare</label>
+                    <InputNumber @bind-Value="model.ProcentFinalizare" class="form-control" />
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col mb-3">
+                    <label class="form-label">Asignat</label>
+                    <InputSelect @bind-Value="asignatIdText" class="form-select">
+                        <option value="">— neasignat —</option>
+                        @foreach (var u in utilizatori)
+                        {
+                            <option value="@u.Id">@u.NumeComplet</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col mb-3">
+                    <label class="form-label">Ore estimate</label>
+                    <InputNumber @bind-Value="model.OreEstimate" class="form-control" />
+                </div>
+            </div>
+
+            <div class="form-check mb-3">
+                <InputCheckbox @bind-Value="model.EsteMilestone" class="form-check-input" id="esteMilestone" />
+                <label class="form-check-label" for="esteMilestone">Este milestone</label>
+            </div>
+        </fieldset>
+
+        @if (poateEdita)
+        {
+            <button type="submit" class="btn btn-primary">Salvează</button>
+            <button type="button" class="btn btn-outline-danger" @onclick="StergeTask">Șterge task</button>
+        }
+        <a href="proiecte/@ProiectId" class="btn btn-link">Înapoi la proiect</a>
+    </EditForm>
+
+    <hr class="my-4" />
+    <h4>Dependențe</h4>
+
+    <p class="fw-semibold">Acest task depinde de:</p>
+    @if (!dependentePredecesoare.Any())
+    {
+        <p class="text-muted">Niciuna.</p>
+    }
+    else
+    {
+        <ul class="list-group mb-3 col-lg-7">
+            @foreach (var d in dependentePredecesoare)
+            {
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>@d.PredecesorTitlu <span class="badge bg-light text-dark">@d.TipDependenta</span></span>
+                    @if (poateEdita)
+                    {
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeDependenta(d.Id)">Șterge</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    <p class="fw-semibold">Blochează:</p>
+    @if (!dependenteSuccesoare.Any())
+    {
+        <p class="text-muted">Niciunul.</p>
+    }
+    else
+    {
+        <ul class="list-group mb-3 col-lg-7">
+            @foreach (var d in dependenteSuccesoare)
+            {
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>@d.SuccesorTitlu <span class="badge bg-light text-dark">@d.TipDependenta</span></span>
+                    @if (poateEdita)
+                    {
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeDependenta(d.Id)">Șterge</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (poateEdita)
+    {
+        <div class="col-lg-7 border rounded p-3">
+            <h6>Adaugă dependență (acest task depinde de...)</h6>
+            @if (eroareDependenta is not null)
+            {
+                <div class="alert alert-warning py-2">@eroareDependenta</div>
+            }
+            <div class="row g-2 align-items-end">
+                <div class="col">
+                    <label class="form-label">Task predecesor</label>
+                    <select class="form-select" @bind="predecesorSelectatText">
+                        <option value="">— alege —</option>
+                        @foreach (var t in taskuriDisponibile)
+                        {
+                            <option value="@t.Id">@t.Titlu</option>
+                        }
+                    </select>
+                </div>
+                <div class="col">
+                    <label class="form-label">Tip</label>
+                    <select class="form-select" @bind="tipDependentaSelectat">
+                        @foreach (var t in Enum.GetValues<TipDependentaTask>())
+                        {
+                            <option value="@t">@t</option>
+                        }
+                    </select>
+                </div>
+                <div class="col">
+                    <label class="form-label">Întârziere (zile)</label>
+                    <input type="number" class="form-control" @bind="intarziereZile" />
+                </div>
+                <div class="col-auto">
+                    <button class="btn btn-secondary" @onclick="AdaugaDependenta">Adaugă</button>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid ProiectId { get; set; }
+
+    [Parameter]
+    public Guid TaskId { get; set; }
+
+    private bool seIncarca = true;
+    private bool poateEdita;
+    private TaskItemDto? task;
+    private readonly TaskItemFormDto model = new();
+    private List<UtilizatorDto> utilizatori = new();
+
+    private List<TaskDependencyDto> dependentePredecesoare = new();
+    private List<TaskDependencyDto> dependenteSuccesoare = new();
+    private List<(Guid Id, string Titlu)> taskuriDisponibile = new();
+
+    private string asignatIdText
+    {
+        get => model.AsignatUtilizatorId?.ToString() ?? "";
+        set => model.AsignatUtilizatorId = Guid.TryParse(value, out var g) ? g : null;
+    }
+
+    private string predecesorSelectatText = "";
+    private TipDependentaTask tipDependentaSelectat = TipDependentaTask.FinishToStart;
+    private int intarziereZile;
+    private string? eroareDependenta;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // "Poate vedea" pagina = are orice rol pe proiect (implicit prin faptul că
+        // taskul aparține unui proiect la care GetTaskuriPentruSelectieAsync/etc. ar
+        // întoarce rezultate); verificăm explicit "poate edita" = ProiectContributor.
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var poateVedea = await AuthorizationService.AuthorizeAsync(
+            authState.User, ProiectId, PoliticiAutorizare.ProiectViewer);
+
+        if (!poateVedea.Succeeded)
+        {
+            task = null;
+            seIncarca = false;
+            return;
+        }
+
+        var incarcat = await TaskItemService.GetByIdAsync(TaskId);
+        if (incarcat is null || incarcat.ProiectId != ProiectId)
+        {
+            task = null;
+            seIncarca = false;
+            return;
+        }
+
+        task = incarcat;
+
+        var rezultatEditare = await AuthorizationService.AuthorizeAsync(
+            authState.User, ProiectId, PoliticiAutorizare.ProiectContributor);
+        poateEdita = rezultatEditare.Succeeded;
+
+        model.ParentTaskId = task.ParentTaskId;
+        model.Titlu = task.Titlu;
+        model.Descriere = task.Descriere;
+        model.DataInceput = task.DataInceput;
+        model.DataScadenta = task.DataScadenta;
+        model.Status = task.Status;
+        model.Prioritate = task.Prioritate;
+        model.ProcentFinalizare = task.ProcentFinalizare;
+        model.EsteMilestone = task.EsteMilestone;
+        model.OreEstimate = task.OreEstimate;
+        model.AsignatUtilizatorId = task.AsignatUtilizatorId;
+
+        utilizatori = await UserDirectoryService.GetUtilizatoriTenantCurentAsync();
+        taskuriDisponibile = await TaskItemService.GetTaskuriPentruSelectieAsync(ProiectId, TaskId);
+
+        await IncarcaDependenteAsync();
+
+        seIncarca = false;
+    }
+
+    private async Task IncarcaDependenteAsync()
+    {
+        var toate = await TaskItemService.GetDependenteAsync(ProiectId);
+        dependentePredecesoare = toate.Where(d => d.SuccesorTaskId == TaskId).ToList();
+        dependenteSuccesoare = toate.Where(d => d.PredecesorTaskId == TaskId).ToList();
+    }
+
+    private async Task Salveaza()
+    {
+        await TaskItemService.UpdateAsync(TaskId, model);
+        NavigationManager.NavigateTo($"proiecte/{ProiectId}/taskuri/{TaskId}");
+    }
+
+    private async Task StergeTask()
+    {
+        await TaskItemService.SoftDeleteAsync(TaskId);
+        NavigationManager.NavigateTo($"proiecte/{ProiectId}");
+    }
+
+    private async Task AdaugaDependenta()
+    {
+        eroareDependenta = null;
+
+        if (!Guid.TryParse(predecesorSelectatText, out var predecesorId))
+        {
+            eroareDependenta = "Alege un task predecesor.";
+            return;
+        }
+
+        eroareDependenta = await TaskItemService.AddDependencyAsync(
+            predecesorId, TaskId, tipDependentaSelectat, intarziereZile);
+
+        if (eroareDependenta is null)
+        {
+            predecesorSelectatText = "";
+            intarziereZile = 0;
+            await IncarcaDependenteAsync();
+        }
+    }
+
+    private async Task StergeDependenta(Guid dependencyId)
+    {
+        await TaskItemService.RemoveDependencyAsync(dependencyId);
+        await IncarcaDependenteAsync();
+    }
+}

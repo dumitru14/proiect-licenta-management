@@ -1,0 +1,40 @@
+@inherits LayoutComponentBase
+
+@using ProiectLicenta.Application.Common.Interfaces
+
+@inject ICurrentUserContext CurrentUserContext
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4">
+            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    // Populare "best effort", cât mai devreme. NU e suficientă singură — ordinea de
+    // randare părinte→copil în Blazor nu garantează că se termină înainte de
+    // OnInitializedAsync al paginii copil. Garanția reală vine din faptul că fiecare
+    // metodă din serviciile Infrastructure (ProiectService etc.) apelează, la rândul ei,
+    // CurrentUserContext.AsigureazaInitializareAsync() înainte de orice interogare —
+    // metoda e idempotentă, deci apelul de aici nu strică, doar optimizează cazul comun.
+    protected override async Task OnInitializedAsync()
+    {
+        await CurrentUserContext.AsigureazaInitializareAsync();
+    }
+}

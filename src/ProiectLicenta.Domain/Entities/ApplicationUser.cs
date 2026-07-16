@@ -1,0 +1,32 @@
+using Microsoft.AspNetCore.Identity;
+using ProiectLicenta.Domain.Common;
+
+namespace ProiectLicenta.Domain.Entities;
+
+/// <summary>
+/// Utilizator ASP.NET Core Identity, extins cu apartenența la tenant.
+///
+/// Nu implementează ITenantEntity: la login, UserManager caută userul după email
+/// ÎNAINTE să existe vreun tenant cunoscut (nimeni nu e autentificat încă), deci un
+/// filtru global pe TenantId ar bloca exact interogarea care trebuie să găsească
+/// userul (vezi decizii-arhitecturale.md). TenantId rămâne o coloană normală, iar
+/// orice listare "userii tenantului X" se filtrează explicit, la locul interogării.
+/// </summary>
+public class ApplicationUser : IdentityUser<Guid>, ISoftDeletable
+{
+    public Guid TenantId { get; set; }
+
+    public string Nume { get; set; } = string.Empty;
+
+    public string Prenume { get; set; } = string.Empty;
+
+    public bool EsteActiv { get; set; } = true;
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime? UltimaAutentificare { get; set; }
+
+    public bool EsteSters { get; set; }
+
+    public Tenant Tenant { get; set; } = null!;
+}

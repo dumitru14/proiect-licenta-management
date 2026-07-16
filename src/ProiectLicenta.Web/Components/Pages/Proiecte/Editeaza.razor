@@ -1,0 +1,137 @@
+@page "/proiecte/{ProiectId:guid}/editeaza"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Domain.Enums
+
+@inject IProiectService ProiectService
+@inject IAuthorizationService AuthorizationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>Editează proiect</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (!poateEdita)
+{
+    <div class="alert alert-danger">Doar Owner-ul proiectului poate edita sau șterge proiectul.</div>
+}
+else
+{
+    <h1>Editează proiect</h1>
+
+    <EditForm Model="model" OnValidSubmit="Salveaza" FormName="editare-proiect" class="col-lg-6">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label">Nume</label>
+            <InputText @bind-Value="model.Nume" class="form-control" />
+            <ValidationMessage For="() => model.Nume" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Descriere</label>
+            <InputTextArea @bind-Value="model.Descriere" class="form-control" rows="3" />
+        </div>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Data început</label>
+                <InputDate @bind-Value="model.DataInceput" class="form-control" />
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Data finalizare planificată</label>
+                <InputDate @bind-Value="model.DataFinalizarePlanificata" class="form-control" />
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Status</label>
+                <InputSelect @bind-Value="model.Status" class="form-select">
+                    @foreach (var s in Enum.GetValues<StatusProiect>())
+                    {
+                        <option value="@s">@s</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Prioritate</label>
+                <InputSelect @bind-Value="model.Prioritate" class="form-select">
+                    @foreach (var p in Enum.GetValues<Prioritate>())
+                    {
+                        <option value="@p">@p</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Buget planificat (RON)</label>
+                <InputNumber @bind-Value="model.BugetPlanificat" class="form-control" />
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Salvează</button>
+        <a href="proiecte/@ProiectId" class="btn btn-link">Renunță</a>
+        <button type="button" class="btn btn-outline-danger float-end" @onclick="StergeProiect">
+            Șterge proiect
+        </button>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public Guid ProiectId { get; set; }
+
+    private bool seIncarca = true;
+    private bool poateEdita;
+    private readonly ProiectFormDto model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+        // Aici verificăm explicit policy-ul "ProiectOwner" (nu doar "are vreun rol"),
+        // pentru că editarea/ștergerea proiectului cere strict rolul de Owner —
+        // un Contributor sau Viewer poate vedea proiectul, dar nu-l poate edita.
+        var rezultat = await AuthorizationService.AuthorizeAsync(
+            authState.User, ProiectId, PoliticiAutorizare.ProiectOwner);
+
+        poateEdita = rezultat.Succeeded;
+
+        if (poateEdita)
+        {
+            var proiect = await ProiectService.GetByIdAsync(ProiectId);
+            if (proiect is not null)
+            {
+                model.Nume = proiect.Nume;
+                model.Descriere = proiect.Descriere;
+                model.DataInceput = proiect.DataInceput;
+                model.DataFinalizarePlanificata = proiect.DataFinalizarePlanificata;
+                model.Status = proiect.Status;
+                model.Prioritate = proiect.Prioritate;
+                model.BugetPlanificat = proiect.BugetPlanificat;
+            }
+        }
+
+        seIncarca = false;
+    }
+
+    private async Task Salveaza()
+    {
+        await ProiectService.UpdateAsync(ProiectId, model);
+        NavigationManager.NavigateTo($"proiecte/{ProiectId}");
+    }
+
+    private async Task StergeProiect()
+    {
+        await ProiectService.SoftDeleteAsync(ProiectId);
+        NavigationManager.NavigateTo("proiecte");
+    }
+}

@@ -1,0 +1,151 @@
+@page "/proiecte/{ProiectId:guid}/taskuri/nou"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Taskuri
+@using ProiectLicenta.Application.Utilizatori
+@using ProiectLicenta.Domain.Enums
+
+@inject ITaskItemService TaskItemService
+@inject IUserDirectoryService UserDirectoryService
+@inject IAuthorizationService AuthorizationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>Task nou</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (!poateEdita)
+{
+    <div class="alert alert-danger">Nu ai drepturi de Contributor pe acest proiect.</div>
+}
+else
+{
+    <h1>Task nou</h1>
+
+    <EditForm Model="model" OnValidSubmit="Salveaza" FormName="creare-task" class="col-lg-6">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label">Titlu</label>
+            <InputText @bind-Value="model.Titlu" class="form-control" />
+            <ValidationMessage For="() => model.Titlu" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Descriere</label>
+            <InputTextArea @bind-Value="model.Descriere" class="form-control" rows="3" />
+        </div>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Data început</label>
+                <InputDate @bind-Value="model.DataInceput" class="form-control" />
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Data scadentă</label>
+                <InputDate @bind-Value="model.DataScadenta" class="form-control" />
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Prioritate</label>
+                <InputSelect @bind-Value="model.Prioritate" class="form-select">
+                    @foreach (var p in Enum.GetValues<Prioritate>())
+                    {
+                        <option value="@p">@p</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Task părinte (opțional)</label>
+                <InputSelect @bind-Value="parentTaskIdText" class="form-select">
+                    <option value="">— fără —</option>
+                    @foreach (var t in taskuriExistente)
+                    {
+                        <option value="@t.Id">@t.Titlu</option>
+                    }
+                </InputSelect>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Asignat (opțional)</label>
+                <InputSelect @bind-Value="asignatIdText" class="form-select">
+                    <option value="">— neasignat —</option>
+                    @foreach (var u in utilizatori)
+                    {
+                        <option value="@u.Id">@u.NumeComplet</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Ore estimate</label>
+                <InputNumber @bind-Value="model.OreEstimate" class="form-control" />
+            </div>
+        </div>
+
+        <div class="form-check mb-3">
+            <InputCheckbox @bind-Value="model.EsteMilestone" class="form-check-input" id="esteMilestone" />
+            <label class="form-check-label" for="esteMilestone">Este milestone</label>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Creează task</button>
+        <a href="proiecte/@ProiectId" class="btn btn-link">Renunță</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public Guid ProiectId { get; set; }
+
+    private bool seIncarca = true;
+    private bool poateEdita;
+    private readonly TaskItemFormDto model = new();
+    private List<(Guid Id, string Titlu)> taskuriExistente = new();
+    private List<UtilizatorDto> utilizatori = new();
+
+    private string parentTaskIdText
+    {
+        get => model.ParentTaskId?.ToString() ?? "";
+        set => model.ParentTaskId = Guid.TryParse(value, out var g) ? g : null;
+    }
+
+    private string asignatIdText
+    {
+        get => model.AsignatUtilizatorId?.ToString() ?? "";
+        set => model.AsignatUtilizatorId = Guid.TryParse(value, out var g) ? g : null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+        var rezultat = await AuthorizationService.AuthorizeAsync(
+            authState.User, ProiectId, PoliticiAutorizare.ProiectContributor);
+        poateEdita = rezultat.Succeeded;
+
+        if (poateEdita)
+        {
+            taskuriExistente = await TaskItemService.GetTaskuriPentruSelectieAsync(ProiectId, Guid.Empty);
+            utilizatori = await UserDirectoryService.GetUtilizatoriTenantCurentAsync();
+        }
+
+        seIncarca = false;
+    }
+
+    private async Task Salveaza()
+    {
+        var taskId = await TaskItemService.CreateAsync(ProiectId, model);
+
+        NavigationManager.NavigateTo($"proiecte/{ProiectId}/taskuri/{taskId}");
+    }
+}
