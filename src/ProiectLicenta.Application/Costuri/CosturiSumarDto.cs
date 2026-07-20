@@ -7,5 +7,11 @@ public class CosturiSumarDto
     public decimal TotalCheltuit { get; set; }
     public decimal TotalEstimatResurse { get; set; }
 
+    /// <summary>Suma TaskItem.OreEstimate pe toate taskurile proiectului — planul de ore.</summary>
+    public decimal TotalOreEstimate { get; set; }
+
+    /// <summary>Suma WorkLog.OreLucrate pe toate taskurile proiectului — realizatul.</summary>
+    public decimal TotalOreLucrate { get; set; }
+
     public decimal RestDisponibil => BugetPlanificat - TotalCheltuit;
 }

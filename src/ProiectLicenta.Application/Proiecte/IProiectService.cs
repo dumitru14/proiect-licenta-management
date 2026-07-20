@@ -1,3 +1,6 @@
+using ProiectLicenta.Application.Utilizatori;
+using ProiectLicenta.Domain.Enums;
+
 namespace ProiectLicenta.Application.Proiecte;
 
 /// <summary>
@@ -21,4 +24,22 @@ public interface IProiectService
     Task UpdateAsync(Guid proiectId, ProiectFormDto dto);
 
     Task SoftDeleteAsync(Guid proiectId);
+
+    /// <summary>
+    /// Gestionarea echipei (RolProiect) pt. un proiect existent. Nu verifică singură
+    /// că apelantul e Owner — pagina o apelează doar după ce a validat policy-ul
+    /// ProiectOwner (același model ca la editarea/ștergerea proiectului).
+    /// </summary>
+    Task<List<MembruEchipaDto>> GetMembriEchipaAsync(Guid proiectId);
+
+    /// <summary>Userii tenantului curent care NU au încă niciun rol pe acest proiect — pt. dropdown-ul de adăugare.</summary>
+    Task<List<UtilizatorDto>> GetUtilizatoriDisponibiliAsync(Guid proiectId);
+
+    Task<(bool Succes, string? Eroare)> AdaugaMembruAsync(Guid proiectId, Guid utilizatorId, RolProiectTip rol);
+
+    /// <summary>Eroare dacă ar lăsa proiectul fără niciun Owner.</summary>
+    Task<(bool Succes, string? Eroare)> SchimbaRolMembruAsync(Guid rolProiectId, RolProiectTip rolNou);
+
+    /// <summary>Eroare dacă ar lăsa proiectul fără niciun Owner.</summary>
+    Task<(bool Succes, string? Eroare)> RevocaMembruAsync(Guid rolProiectId);
 }

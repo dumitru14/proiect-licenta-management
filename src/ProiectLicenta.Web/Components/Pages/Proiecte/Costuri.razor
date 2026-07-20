@@ -62,6 +62,21 @@ else
         </div>
     </div>
 
+    <div class="row mb-4 g-3">
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover p-3 h-100">
+                <div class="text-muted small">Ore estimate (plan)</div>
+                <div class="fs-4">@sumar.TotalOreEstimate.ToString("0.##") h</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover p-3 h-100">
+                <div class="text-muted small">Ore lucrate (realizat)</div>
+                <div class="fs-4 @(sumar.TotalOreLucrate > sumar.TotalOreEstimate && sumar.TotalOreEstimate > 0 ? "text-danger" : "")">@sumar.TotalOreLucrate.ToString("0.##") h</div>
+            </div>
+        </div>
+    </div>
+
     <h4>Cheltuieli înregistrate</h4>
 
     @if (cheltuieli.Count == 0)

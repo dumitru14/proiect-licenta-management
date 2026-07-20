@@ -3,6 +3,7 @@
 
 @using ProiectLicenta.Application.Proiecte
 @using ProiectLicenta.Application.Taskuri
+@using ProiectLicenta.Application.Utilizatori
 @using ProiectLicenta.Domain.Enums
 
 @inject IProiectService ProiectService
@@ -90,6 +91,88 @@ else
             </div>
         </div>
     }
+
+    @if (proiect.RolCurent == RolProiectTip.Owner)
+    {
+        <hr class="my-4" />
+        <h3 class="mb-2">Membri echipă</h3>
+
+        @if (eroareMembru is not null)
+        {
+            <div class="alert alert-warning py-2 col-lg-8">@eroareMembru</div>
+        }
+
+        <div class="lin-card fade-in mb-3">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Nume</th>
+                            <th>Email</th>
+                            <th>Rol</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in membriEchipa)
+                        {
+                            <tr @key="(m.RolProiectId, echipaVersiune)">
+                                <td>@m.NumeComplet</td>
+                                <td>@m.Email</td>
+                                <td style="max-width:180px;">
+                                    <select class="form-select form-select-sm" value="@m.Rol"
+                                            @onchange="e => SchimbaRol(m.RolProiectId, e.Value)">
+                                        @foreach (var r in Enum.GetValues<RolProiectTip>())
+                                        {
+                                            <option value="@r">@r.LaEticheta()</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => RevocaMembru(m.RolProiectId)">Revocă</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (utilizatoriDisponibili.Count == 0)
+        {
+            <p class="text-muted">Toți utilizatorii organizației au deja un rol pe acest proiect.</p>
+        }
+        else
+        {
+            <div class="col-lg-8 lin-card p-3">
+                <h6>Adaugă membru</h6>
+                <div class="row g-2 align-items-end">
+                    <div class="col">
+                        <label class="form-label">Utilizator</label>
+                        <select class="form-select" @bind="noulUtilizatorIdText">
+                            <option value="">— alege —</option>
+                            @foreach (var u in utilizatoriDisponibili)
+                            {
+                                <option value="@u.Id">@u.NumeComplet (@u.Email)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col">
+                        <label class="form-label">Rol</label>
+                        <select class="form-select" @bind="noulRol">
+                            @foreach (var r in Enum.GetValues<RolProiectTip>())
+                            {
+                                <option value="@r">@r.LaEticheta()</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-secondary" @onclick="AdaugaMembru">Adaugă</button>
+                    </div>
+                </div>
+            </div>
+        }
+    }
 }
 
 @code {
@@ -102,6 +185,19 @@ else
     private bool seIncarca = true;
     private ProiectDto? proiect;
     private List<TaskItemDto>? taskuri;
+
+    private List<MembruEchipaDto> membriEchipa = new();
+    private List<UtilizatorDto> utilizatoriDisponibili = new();
+    private string noulUtilizatorIdText = "";
+    private RolProiectTip noulRol = RolProiectTip.Viewer;
+    private string? eroareMembru;
+
+    // Crescut la fiecare reîncărcare a echipei, folosit în @key pe <tr> — forțează Blazor
+    // să recreeze <select>-urile de rol de la zero, nu doar să le facă diff. Fără asta,
+    // după o schimbare de rol RESPINSĂ (ex: garda "ultimul Owner"), dropdown-ul rămânea
+    // vizual pe valoarea aleasă de user, deși serverul n-a aplicat-o — Blazor nu re-setează
+    // atributul "value" dacă valoarea din randare nu diferă față de ultima randare a lui.
+    private int echipaVersiune;
 
     protected override async Task OnInitializedAsync()
     {
@@ -126,7 +222,72 @@ else
         proiect = await ProiectService.GetByIdAsync(ProiectId);
         taskuri = proiect is null ? null : await TaskItemService.GetTaskuriByProiectAsync(ProiectId);
 
+        if (proiect is not null && proiect.RolCurent == RolProiectTip.Owner)
+        {
+            await IncarcaEchipaAsync();
+        }
+
         seIncarca = false;
+    }
+
+    private async Task IncarcaEchipaAsync()
+    {
+        membriEchipa = await ProiectService.GetMembriEchipaAsync(ProiectId);
+        utilizatoriDisponibili = await ProiectService.GetUtilizatoriDisponibiliAsync(ProiectId);
+        echipaVersiune++;
+    }
+
+    private async Task AdaugaMembru()
+    {
+        eroareMembru = null;
+
+        if (!Guid.TryParse(noulUtilizatorIdText, out var utilizatorId))
+        {
+            eroareMembru = "Alege un utilizator.";
+            return;
+        }
+
+        var (succes, eroare) = await ProiectService.AdaugaMembruAsync(ProiectId, utilizatorId, noulRol);
+        if (!succes)
+        {
+            eroareMembru = eroare;
+            return;
+        }
+
+        noulUtilizatorIdText = "";
+        noulRol = RolProiectTip.Viewer;
+        await IncarcaEchipaAsync();
+    }
+
+    private async Task SchimbaRol(Guid rolProiectId, object? valoareSelect)
+    {
+        eroareMembru = null;
+
+        if (valoareSelect is not string text || !Enum.TryParse<RolProiectTip>(text, out var rolNou))
+        {
+            return;
+        }
+
+        var (succes, eroare) = await ProiectService.SchimbaRolMembruAsync(rolProiectId, rolNou);
+        if (!succes)
+        {
+            eroareMembru = eroare;
+        }
+
+        await IncarcaEchipaAsync();
+    }
+
+    private async Task RevocaMembru(Guid rolProiectId)
+    {
+        eroareMembru = null;
+
+        var (succes, eroare) = await ProiectService.RevocaMembruAsync(rolProiectId);
+        if (!succes)
+        {
+            eroareMembru = eroare;
+        }
+
+        await IncarcaEchipaAsync();
     }
 
     private void NavigheazaLaTask(Guid taskId)

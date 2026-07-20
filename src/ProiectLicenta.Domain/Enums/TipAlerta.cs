@@ -14,5 +14,8 @@ public enum TipAlerta
     Mentiune = 2,
 
     [Display(Name = "Sistem")]
-    Sistem = 3
+    Sistem = 3,
+
+    [Display(Name = "Buget depășit")]
+    BugetDepasit = 4
 }

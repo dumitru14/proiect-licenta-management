@@ -1,6 +1,10 @@
 @implements IDisposable
 
+@using Microsoft.AspNetCore.Components.Authorization
+@using ProiectLicenta.Application.Alerte
+
 @inject NavigationManager NavigationManager
+@inject IAlertaService AlertaService
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
@@ -38,6 +42,10 @@
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="alerte">
                         <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Alerte
+                        @if (numarAlerteNecitite > 0)
+                        {
+                            <span class="badge bg-danger ms-1">@numarAlerteNecitite</span>
+                        }
                     </NavLink>
                 </div>
             </Authorized>
@@ -82,18 +90,35 @@
 </div>
 
 @code {
-    private string? currentUrl;
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
-    protected override void OnInitialized()
+    private string? currentUrl;
+    private int numarAlerteNecitite;
+
+    protected override async Task OnInitializedAsync()
     {
         currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
         NavigationManager.LocationChanged += OnLocationChanged;
+        await IncarcaNumarAlerteAsync();
     }
 
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        // Reîmprospătăm badge-ul la fiecare navigare — NavMenu nu e recreat între
+        // pagini în cadrul aceluiași circuit, deci fără asta rămâne cu numărul
+        // calculat o singură dată, la deschiderea sesiunii.
+        await IncarcaNumarAlerteAsync();
         StateHasChanged();
+    }
+
+    private async Task IncarcaNumarAlerteAsync()
+    {
+        var esteAutentificat = AuthenticationStateTask is not null
+            && (await AuthenticationStateTask).User.Identity?.IsAuthenticated == true;
+
+        numarAlerteNecitite = esteAutentificat ? await AlertaService.GetNumarNecititeAsync() : 0;
     }
 
     public void Dispose()

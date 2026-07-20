@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProiectLicenta.Application.Common.Interfaces;
 using ProiectLicenta.Application.Proiecte;
+using ProiectLicenta.Application.Utilizatori;
 using ProiectLicenta.Domain.Entities;
 using ProiectLicenta.Domain.Enums;
 using ProiectLicenta.Infrastructure.Data;
@@ -150,5 +151,140 @@ public class ProiectService : IProiectService
         proiect.ModifiedBy = stersDe;
 
         await _context.SaveChangesAsync();
+    }
+
+    public async Task<List<MembruEchipaDto>> GetMembriEchipaAsync(Guid proiectId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+
+        return await _context.RoluriProiect
+            .Where(r => r.ProiectId == proiectId)
+            .OrderBy(r => r.Rol).ThenBy(r => r.Utilizator.Nume)
+            .Select(r => new MembruEchipaDto
+            {
+                RolProiectId = r.Id,
+                UtilizatorId = r.UtilizatorId,
+                NumeComplet = r.Utilizator.Prenume + " " + r.Utilizator.Nume,
+                Email = r.Utilizator.Email ?? string.Empty,
+                Rol = r.Rol
+            })
+            .ToListAsync();
+    }
+
+    public async Task<List<UtilizatorDto>> GetUtilizatoriDisponibiliAsync(Guid proiectId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var tenantId = _currentUserContext.TenantId!.Value;
+
+        // ApplicationUser nu are filtru global de tenant (vezi decizii-arhitecturale.md
+        // #2), deci filtrăm explicit după TenantId, la fel ca UserDirectoryService.
+        var utilizatoriCuRol = await _context.RoluriProiect
+            .Where(r => r.ProiectId == proiectId)
+            .Select(r => r.UtilizatorId)
+            .ToListAsync();
+
+        return await _context.Users
+            .Where(u => u.TenantId == tenantId && !u.EsteSters && !utilizatoriCuRol.Contains(u.Id))
+            .OrderBy(u => u.Nume)
+            .Select(u => new UtilizatorDto
+            {
+                Id = u.Id,
+                NumeComplet = u.Prenume + " " + u.Nume,
+                Email = u.Email ?? string.Empty
+            })
+            .ToListAsync();
+    }
+
+    public async Task<(bool Succes, string? Eroare)> AdaugaMembruAsync(Guid proiectId, Guid utilizatorId, RolProiectTip rol)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var tenantId = _currentUserContext.TenantId!.Value;
+        var adaugatDe = _currentUserContext.UserId!.Value;
+
+        var existaDeja = await _context.RoluriProiect
+            .AnyAsync(r => r.ProiectId == proiectId && r.UtilizatorId == utilizatorId);
+        if (existaDeja)
+        {
+            return (false, "Utilizatorul are deja un rol pe acest proiect.");
+        }
+
+        var utilizatorulExista = await _context.Users
+            .AnyAsync(u => u.Id == utilizatorId && u.TenantId == tenantId && !u.EsteSters);
+        if (!utilizatorulExista)
+        {
+            return (false, "Utilizatorul nu a fost găsit în organizație.");
+        }
+
+        _context.RoluriProiect.Add(new RolProiect
+        {
+            TenantId = tenantId,
+            ProiectId = proiectId,
+            UtilizatorId = utilizatorId,
+            Rol = rol,
+            CreatedBy = adaugatDe
+        });
+
+        await _context.SaveChangesAsync();
+        return (true, null);
+    }
+
+    public async Task<(bool Succes, string? Eroare)> SchimbaRolMembruAsync(Guid rolProiectId, RolProiectTip rolNou)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var modificatDe = _currentUserContext.UserId!.Value;
+
+        var rolProiect = await _context.RoluriProiect.FirstOrDefaultAsync(r => r.Id == rolProiectId);
+        if (rolProiect is null)
+        {
+            return (false, "Rolul nu a fost găsit.");
+        }
+
+        if (rolNou != RolProiectTip.Owner && await ArRamaneFaraOwnerAsync(rolProiect))
+        {
+            return (false, "Nu poți schimba rolul singurului Owner al proiectului.");
+        }
+
+        rolProiect.Rol = rolNou;
+        rolProiect.UpdatedAt = DateTime.UtcNow;
+        rolProiect.ModifiedBy = modificatDe;
+
+        await _context.SaveChangesAsync();
+        return (true, null);
+    }
+
+    public async Task<(bool Succes, string? Eroare)> RevocaMembruAsync(Guid rolProiectId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+
+        var rolProiect = await _context.RoluriProiect.FirstOrDefaultAsync(r => r.Id == rolProiectId);
+        if (rolProiect is null)
+        {
+            return (false, "Rolul nu a fost găsit.");
+        }
+
+        if (await ArRamaneFaraOwnerAsync(rolProiect))
+        {
+            return (false, "Nu poți elimina singurul Owner al proiectului.");
+        }
+
+        // Hard delete, nu soft-delete: RolProiect e o relație (user-proiect), la fel ca
+        // TaskResursa — vezi ResursaService.RemoveAlocareAsync, același model.
+        _context.RoluriProiect.Remove(rolProiect);
+        await _context.SaveChangesAsync();
+        return (true, null);
+    }
+
+    /// <summary>True dacă, după schimbarea/eliminarea acestui rând, proiectul ar rămâne fără niciun Owner.</summary>
+    private async Task<bool> ArRamaneFaraOwnerAsync(RolProiect rolProiect)
+    {
+        if (rolProiect.Rol != RolProiectTip.Owner)
+        {
+            return false;
+        }
+
+        var alteRoluriOwner = await _context.RoluriProiect.CountAsync(r =>
+            r.ProiectId == rolProiect.ProiectId && r.Id != rolProiect.Id && r.Rol == RolProiectTip.Owner);
+
+        return alteRoluriOwner == 0;
     }
 }

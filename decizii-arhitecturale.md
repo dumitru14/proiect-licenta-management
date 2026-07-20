@@ -182,3 +182,135 @@ un formular NU trebuie să folosească `@rendermode InteractiveServer` (sau alt 
 interactiv), decât dacă endpoint-ul `/_blazor` e exceptat explicit de la
 `FallbackPolicy`. Modelul sigur, deja validat în acest proiect, e cel din
 `Login.razor`: randare statică + POST real + `[SupplyParameterFromForm]`.
+
+## 7. Job-ul de fundal de alerte (`AlertaBackgroundJob`) NU poate folosi `ICurrentUserContext`
+
+**Context:** generarea alertelor (termen apropiat/depășit, buget depășit) a fost mutată
+dintr-un calcul "la cerere" (la vizitarea paginii `/alerte`) într-un `IHostedService`
+(`AlertaBackgroundJob`) cu `PeriodicTimer`, care rulează automat la interval fix
+(implicit 15 minute, configurabil din `appsettings.json`, cheia `AlerteJob:IntervalMinute`)
+cât timp aplicația e pornită.
+
+**Problema:** toate celelalte servicii din Infrastructure (`ProiectService`,
+`AlertaService` etc.) citesc tenantul/userul curent din `ICurrentUserContext`, care la
+rândul lui citește din `AuthenticationStateProvider` — populat dintr-un circuit Blazor
+autentificat (vezi interfața `ICurrentUserContext`). Un `IHostedService` rulează în
+fundal, fără nicio cerere HTTP și fără niciun circuit — nu există "userul curent", pentru
+că nu există niciun user conectat la momentul respectiv. Job-ul trebuie oricum să
+proceseze **toți tenanții deodată** (nu unul singur), deci conceptul de "tenant curent"
+nici nu se aplică.
+
+**Fix:** `IAlertaGenerationService` (motorul efectiv de generare, extras din
+`AlertaService`) NU primește `ICurrentUserContext` ca dependință și nu îl folosește
+deloc. Toate interogările lui folosesc explicit `.IgnoreQueryFilters()` — altfel filtrul
+global de tenant (care citește `_currentUserContext.TenantId`, rămas `null` pentru că
+nimeni nu a apelat `AsigureazaInitializareAsync()`) ar produce `WHERE TenantId = NULL`,
+adică zero rânduri, pe orice tenant — exact bug-ul din decizia #2, dar de data asta
+lovit sistematic, la fiecare rulare a job-ului, nu doar la login. Fiindcă filtrul
+combinat e și de soft-delete (`SetSoftDeleteAndTenantFilter`), `IgnoreQueryFilters()`
+dezactivează ambele condiții deodată — de-aici, fiecare interogare din
+`AlertaGenerationService` re-adaugă manual `!EsteSters`, ca să nu proceseze rânduri
+șterse logic.
+
+**Regulă generală, de reținut:** orice cod care rulează în afara unui circuit Blazor
+autentificat (job-uri de fundal, task-uri programate, orice `IHostedService`) NU trebuie
+să depindă de `ICurrentUserContext` — dacă are nevoie de date din `AppDbContext`, trebuie
+să folosească `.IgnoreQueryFilters()` explicit și să gestioneze singur, la nivel de
+interogare, atât izolarea pe tenant (dacă e cazul), cât și excluderea rândurilor
+soft-șterse (`!EsteSters`). `AlertaService` (folosit interactiv, din UI) rămâne
+neschimbat la citire — doar generarea (`GenereazaAlerteAsync`) a fost mutată să delege
+către `IAlertaGenerationService`, ca să nu existe două implementări divergente ale
+acelorași reguli de alertare.
+
+**De reținut și despre `PeriodicTimer`:** fiecare tick al job-ului își creează propriul
+scope DI (`IServiceScopeFactory.CreateAsyncScope()`), pentru că `AppDbContext` e
+`Scoped` — nu poate fi refolosit între rulări succesive sau ținut viu pe toată durata
+aplicației. Prima rulare se face imediat la pornirea `IHostedService` (înainte de primul
+tick al timer-ului), ca alertele să fie vizibile din start, nu doar după ce trece un
+interval întreg — util mai ales la demo.
+
+## 8. `NavMenu` nu poate folosi `AppDbContext`-ul circuitului — `IDbContextFactory` pt. citiri din layout
+
+**Bug găsit (badge-ul de alerte necitite, testare manuală):** la deschiderea paginii
+`/alerte`, aplicația arunca `InvalidOperationException: A second operation was started
+on this context instance before a previous operation completed` — crash complet al
+paginii, nu doar un badge greșit.
+
+**Cauza:** `AppDbContext` e înregistrat `Scoped`, iar în Blazor Server un scope DI ține
+cât un întreg circuit (o sesiune de browser conectată), nu cât o componentă — deci
+`NavMenu` și pagina curentă (`Alerte/Index`, în acest caz) primesc, prin injectare de
+dependințe, **aceeași instanță** de `AppDbContext`. Când am conectat badge-ul
+(`NavMenu.IncarcaNumarAlerteAsync()`, apelat din `OnInitializedAsync` și din
+`OnLocationChanged`), am creat primul caz din aplicație în care DOUĂ componente diferite
+din același circuit fac interogări pe DB în paralel: la navigare, `NavMenu` pornea
+`AlertaService.GetNumarNecititeAsync()` exact când `Alerte/Index.OnInitializedAsync()`
+pornea `AlertaService.GenereazaAlerteAsync()` — ambele pe același `_context`. EF Core
+interzice explicit asta (`ConcurrencyDetector`), indiferent dacă e vorba de fire de
+execuție diferite sau doar de operații async întrețesute pe același
+`SynchronizationContext` (cazul de-aici) — un `await` care nu s-a terminat încă, plus un
+alt `await` pornit între timp pe aceeași instanță, e mereu interzis.
+
+**Prima încercare de fix (greșită):** înlocuirea `AddDbContext<AppDbContext>()` cu
+`AddDbContextFactory<AppDbContext>()` în `Program.cs`, plus `AlertaService.GetNumarNecititeAsync()`
+folosind `IDbContextFactory<AppDbContext>.CreateDbContextAsync()`. Presupunerea (greșită):
+`AddDbContextFactory` ar continua să înregistreze și `AppDbContext` ca serviciu scoped,
+injectabil direct, neschimbat pentru restul aplicației. **Nu e adevărat** — la pornire,
+aplicația a picat imediat cu `InvalidOperationException: Cannot resolve scoped service
+'ICurrentUserContext' from root provider`: fabrica EF Core creează contextele folosind
+un provider capturat la înregistrare (efectiv root), nu scope-ul din care e apelată, deci
+nu poate rezolva dependința scoped `ICurrentUserContext` a lui `AppDbContext`. Am revenit
+la `AddDbContext<AppDbContext>()`, neschimbat.
+
+**Fix real:** `AlertaService` primește acum `IServiceScopeFactory` (exact ca
+`AlertaBackgroundJob`, decizia #7) — `GetNumarNecititeAsync()` își creează propriul
+scope DI (`_scopeFactory.CreateAsyncScope()`) și cere din el un `AppDbContext` separat
+(`scope.ServiceProvider.GetRequiredService<AppDbContext>()`), nu `_context` (cel al
+circuitului). Un scope nou înseamnă și un `ICurrentUserContext` nou, neinițializat
+(pentru că nu apelăm `AsigureazaInitializareAsync()` pe el) — deci filtrul global de
+tenant ar întoarce mereu 0 rânduri; de-aia interogarea folosește `.IgnoreQueryFilters()`
+și filtrează explicit după `userId`-ul deja cunoscut (citit din `ICurrentUserContext`-ul
+CORECT, cel al circuitului, înainte de a crea scope-ul nou).
+
+**Regulă generală, de reținut:** orice serviciu ale cărui metode pot fi apelate din
+DOUĂ componente diferite ale aceluiași circuit (ex: și dintr-un layout persistent, ca
+`NavMenu`/`MainLayout`, și dintr-o pagină) NU trebuie să folosească `AppDbContext`-ul
+injectat direct (scoped pe circuit) pentru acea metodă — riscă coliziune cu orice altă
+interogare pornită de altă componentă în același moment. Soluția e `IServiceScopeFactory`
+(nu `IDbContextFactory` — vezi mai sus de ce), exact ca la job-ul de fundal (decizia #7):
+practic, orice cod care NU e garantat că rulează singur, secvențial, ca "stăpânul" unic
+al `_context`-ului circuitului, ar trebui să-și ceară propriul scope, cu propriul
+`AppDbContext`.
+
+## 9. `<select value="@x" @onchange="...">` nu revine vizual la valoarea corectă după o operație respinsă de server
+
+**Bug găsit (pagina "Membri echipă", testare manuală):** la editarea echipei unui
+proiect, am adăugat o gardă care blochează schimbarea rolului singurului `Owner` (ca
+proiectul să nu rămână fără niciun Owner). Testat live: la încercarea de schimbare,
+mesajul de eroare apărea corect ("Nu poți schimba rolul singurului Owner al
+proiectului.") — dar dropdown-ul de rol rămânea vizual pe valoarea greșită (aleasă de
+user), deși în baza de date rolul nu se schimbase deloc (verificat direct cu SQL).
+Un user real ar fi putut crede eronat că schimbarea a reușit.
+
+**Cauza:** `<select>`-ul era legat printr-un `value="@m.Rol"` (atribut, o singură
+direcție) + `@onchange="e => SchimbaRol(...)"` — nu `@bind`/`@bind-value`. Când
+serverul respinge schimbarea, `m.Rol` revine la valoarea originală după reîncărcarea
+listei, iar noua randare încearcă din nou `value="Owner"` — dar Blazor compară noua
+valoare cu **ultima valoare pe care el însuși a randat-o** ("Owner", de dinainte de
+click-ul userului), le găsește identice și **nu retrimite atributul `value` către DOM**.
+Browserul, între timp, își schimbase deja `.value` la interacțiunea userului (asta a
+declanșat `onchange`-ul), independent de urmărirea internă a lui Blazor — cele două
+rămân desincronizate, iar select-ul afișează vizual alegerea respinsă la nesfârșit,
+până la următoarea navigare/reîncărcare completă a paginii.
+
+**Fix:** `@key="(m.RolProiectId, echipaVersiune)"` pe `<tr>`-ul care conține select-ul,
+unde `echipaVersiune` e un contor incrementat la fiecare reîncărcare a listei de
+membri. Un `@key` diferit îi spune lui Blazor să **arunce elementul DOM vechi și să
+creeze unul nou**, în loc să facă diff pe cel existent — elementul nou pornește curat,
+cu `value` setat corect de la zero, indiferent ce făcuse userul pe cel vechi.
+
+**Regulă generală, de reținut:** orice `<select>` (sau alt element) legat printr-un
+`value="@x"` unidirecțional + handler custom de eveniment (nu `@bind`), care poate
+rămâne pe ecran cu aceeași valoare "din perspectiva Blazor" chiar și după o operație
+respinsă de server, riscă exact acest bug. Dacă operația poate eșua și trebuie ca UI-ul
+să revină clar la starea reală, cea mai sigură reparație e un `@key` care se schimbă
+la fiecare reîncărcare a datelor — nu doar „speranța" că Blazor va re-randa atributul.

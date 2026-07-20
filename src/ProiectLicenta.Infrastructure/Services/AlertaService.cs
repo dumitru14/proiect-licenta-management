@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ProiectLicenta.Application.Alerte;
 using ProiectLicenta.Application.Common.Interfaces;
 using ProiectLicenta.Domain.Entities;
@@ -9,80 +10,28 @@ namespace ProiectLicenta.Infrastructure.Services;
 
 public class AlertaService : IAlertaService
 {
-    private const int ZilePragTermenApropiat = 3;
-
     private readonly AppDbContext _context;
     private readonly ICurrentUserContext _currentUserContext;
+    private readonly IAlertaGenerationService _alertaGenerationService;
+    private readonly IServiceScopeFactory _scopeFactory;
 
-    public AlertaService(AppDbContext context, ICurrentUserContext currentUserContext)
+    public AlertaService(
+        AppDbContext context,
+        ICurrentUserContext currentUserContext,
+        IAlertaGenerationService alertaGenerationService,
+        IServiceScopeFactory scopeFactory)
     {
         _context = context;
         _currentUserContext = currentUserContext;
+        _alertaGenerationService = alertaGenerationService;
+        _scopeFactory = scopeFactory;
     }
 
-    public async Task GenereazaAlerteAsync()
-    {
-        await _currentUserContext.AsigureazaInitializareAsync();
-        var tenantId = _currentUserContext.TenantId!.Value;
-        var userId = _currentUserContext.UserId!.Value;
-
-        var azi = DateTime.UtcNow.Date;
-        var pragTermenApropiat = azi.AddDays(ZilePragTermenApropiat);
-
-        var taskuriRelevante = await _context.Taskuri
-            .Where(t => t.AsignatUtilizatorId == userId && t.Status != StatusTask.Finalizat)
-            .Select(t => new { t.Id, t.Titlu, t.ProiectId, t.DataScadenta })
-            .ToListAsync();
-
-        // Nu generăm duplicate la fiecare vizită: o alertă de un anumit tip pt. un task se
-        // creează o singură dată, indiferent dacă a fost deja citită.
-        var existenteSet = await _context.Alerte
-            .Where(a => a.UtilizatorId == userId && a.TaskItemId != null)
-            .Select(a => new { TaskItemId = a.TaskItemId!.Value, a.TipAlerta })
-            .ToListAsync();
-        var existente = existenteSet.Select(a => (a.TaskItemId, a.TipAlerta)).ToHashSet();
-
-        var alerteNoi = new List<Alerta>();
-
-        foreach (var task in taskuriRelevante)
-        {
-            TipAlerta? tip = null;
-            string? mesaj = null;
-
-            if (task.DataScadenta.Date < azi)
-            {
-                tip = TipAlerta.TaskIntarziat;
-                mesaj = $"Task-ul \"{task.Titlu}\" a depășit termenul ({task.DataScadenta:dd.MM.yyyy}).";
-            }
-            else if (task.DataScadenta.Date <= pragTermenApropiat)
-            {
-                tip = TipAlerta.TermenApropiat;
-                mesaj = $"Task-ul \"{task.Titlu}\" are termen apropiat ({task.DataScadenta:dd.MM.yyyy}).";
-            }
-
-            if (tip is null || existente.Contains((task.Id, tip.Value)))
-            {
-                continue;
-            }
-
-            alerteNoi.Add(new Alerta
-            {
-                TenantId = tenantId,
-                UtilizatorId = userId,
-                ProiectId = task.ProiectId,
-                TaskItemId = task.Id,
-                Mesaj = mesaj!,
-                TipAlerta = tip.Value,
-                DataDeclansare = DateTime.UtcNow
-            });
-        }
-
-        if (alerteNoi.Count > 0)
-        {
-            _context.Alerte.AddRange(alerteNoi);
-            await _context.SaveChangesAsync();
-        }
-    }
+    /// <summary>
+    /// Declanșare manuală (buton "Reverifică" / vizitarea paginii Alerte) a aceluiași
+    /// motor de generare folosit de job-ul de fundal — vezi IAlertaGenerationService.
+    /// </summary>
+    public Task GenereazaAlerteAsync() => _alertaGenerationService.GenereazaAlerteAsync();
 
     public async Task<List<AlertaDto>> GetAlerteUtilizatorCurentAsync()
     {
@@ -108,12 +57,31 @@ public class AlertaService : IAlertaService
             .ToListAsync();
     }
 
+    /// <summary>
+    /// Singura metodă de-aici apelată și din NavMenu (pt. badge), nu doar din pagina
+    /// Alerte — deci poate rula concurent cu interogările DbContext-ului "principal"
+    /// al circuitului (folosit de pagina curentă). EF Core interzice explicit două
+    /// operații simultane pe aceeași instanță de DbContext, așa că aici creăm un scope
+    /// DI propriu (exact ca AlertaBackgroundJob) și cerem un AppDbContext separat din
+    /// el, în loc de _context. Vezi decizii-arhitecturale.md #8.
+    /// </summary>
     public async Task<int> GetNumarNecititeAsync()
     {
         await _currentUserContext.AsigureazaInitializareAsync();
+        if (!_currentUserContext.EsteAutentificat)
+        {
+            return 0;
+        }
         var userId = _currentUserContext.UserId!.Value;
 
-        return await _context.Alerte.CountAsync(a => a.UtilizatorId == userId && !a.EsteCitita);
+        // IgnoreQueryFilters: acest AppDbContext vine dintr-un scope nou, cu propriul
+        // ICurrentUserContext neinițializat (TenantId ar fi null) — filtrul global ar
+        // întoarce mereu 0 rânduri. Filtrăm explicit pe userId, care e deja cunoscut.
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await context.Alerte
+            .IgnoreQueryFilters()
+            .CountAsync(a => !a.EsteSters && a.UtilizatorId == userId && !a.EsteCitita);
     }
 
     public async Task MarcheazaCititaAsync(Guid alertaId)

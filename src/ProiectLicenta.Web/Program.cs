@@ -16,6 +16,7 @@ using ProiectLicenta.Application.Utilizatori;
 using ProiectLicenta.Domain.Entities;
 using ProiectLicenta.Domain.Enums;
 using ProiectLicenta.Infrastructure.Authorization;
+using ProiectLicenta.Infrastructure.BackgroundJobs;
 using ProiectLicenta.Infrastructure.Data;
 using ProiectLicenta.Infrastructure.Identity;
 using ProiectLicenta.Infrastructure.Services;
@@ -67,13 +68,19 @@ builder.Services.AddScoped<IAuthorizationHandler, RolProiectAuthorizationHandler
 
 builder.Services.AddScoped<IProiectService, ProiectService>();
 builder.Services.AddScoped<ITaskItemService, TaskItemService>();
+builder.Services.AddScoped<IWorkLogService, WorkLogService>();
 builder.Services.AddScoped<IUserDirectoryService, UserDirectoryService>();
 builder.Services.AddScoped<IResursaService, ResursaService>();
 builder.Services.AddScoped<ICheltuialaService, CheltuialaService>();
 builder.Services.AddScoped<IEvenimentCalendarService, EvenimentCalendarService>();
 builder.Services.AddScoped<IAlertaService, AlertaService>();
+builder.Services.AddScoped<IAlertaGenerationService, AlertaGenerationService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IInvitationService, InvitationService>();
+
+// Sistem proactiv de alerte: rulează IAlertaGenerationService la interval fix, nu doar
+// la cerere (vezi decizii-arhitecturale.md #7).
+builder.Services.AddHostedService<AlertaBackgroundJob>();
 
 builder.Services.AddAuthorizationBuilder()
     // Fallback: orice pagină fără [AllowAnonymous] cere autentificare (aplicația e

@@ -11,6 +11,7 @@
 
 @inject ITaskItemService TaskItemService
 @inject IResursaService ResursaService
+@inject IWorkLogService WorkLogService
 @inject IUserDirectoryService UserDirectoryService
 @inject IAuthorizationService AuthorizationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -256,6 +257,64 @@ else
             </div>
         </div>
     }
+
+    <hr class="my-4" />
+    <h4>Ore lucrate</h4>
+
+    @if (!oreLucrate.Any())
+    {
+        <p class="text-muted">Nicio oră logată încă.</p>
+    }
+    else
+    {
+        <ul class="list-group mb-2 col-lg-7">
+            @foreach (var w in oreLucrate)
+            {
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>
+                        <strong>@w.OreLucrate.ToString("0.##")h</strong> — @w.Data.ToString("dd.MM.yyyy") — @w.UtilizatorNumeComplet
+                        @if (!string.IsNullOrWhiteSpace(w.Descriere))
+                        {
+                            <span class="text-muted"> (@w.Descriere)</span>
+                        }
+                    </span>
+                    @if (poateEdita)
+                    {
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeWorkLog(w.Id)">Șterge</button>
+                    }
+                </li>
+            }
+        </ul>
+        <p class="col-lg-7 text-end fw-semibold">Total lucrat: @totalOreLucrate.ToString("0.##") h</p>
+    }
+
+    @if (poateEdita)
+    {
+        <div class="col-lg-7 lin-card p-3">
+            <h6>Loghează ore</h6>
+            <EditForm Model="workLogModel" OnValidSubmit="AdaugaWorkLog" FormName="creare-worklog">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+                <div class="row g-2 align-items-end">
+                    <div class="col">
+                        <label class="form-label">Data</label>
+                        <InputDate @bind-Value="workLogModel.Data" class="form-control" />
+                    </div>
+                    <div class="col">
+                        <label class="form-label">Ore lucrate</label>
+                        <InputNumber @bind-Value="workLogModel.OreLucrate" class="form-control" step="0.25" />
+                    </div>
+                    <div class="col">
+                        <label class="form-label">Descriere (opțional)</label>
+                        <InputText @bind-Value="workLogModel.Descriere" class="form-control" />
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-secondary">Adaugă</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    }
 }
 
 @code {
@@ -291,6 +350,10 @@ else
     private string resursaSelectataText = "";
     private decimal cantitateAlocata = 1;
     private string? eroareAlocare;
+
+    private List<WorkLogDto> oreLucrate = new();
+    private decimal totalOreLucrate;
+    private readonly WorkLogFormDto workLogModel = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -343,6 +406,7 @@ else
             .Where(r => r.EsteActiva)
             .ToList();
         await IncarcaAlocariAsync();
+        await IncarcaOreLucrateAsync();
 
         seIncarca = false;
     }
@@ -350,6 +414,12 @@ else
     private async Task IncarcaAlocariAsync()
     {
         resurseAlocate = await ResursaService.GetAlocariAsync(TaskId);
+    }
+
+    private async Task IncarcaOreLucrateAsync()
+    {
+        oreLucrate = await WorkLogService.GetWorkLogsByTaskAsync(TaskId);
+        totalOreLucrate = await WorkLogService.GetTotalOreAsync(TaskId);
     }
 
     private async Task IncarcaDependenteAsync()
@@ -422,5 +492,22 @@ else
     {
         await ResursaService.RemoveAlocareAsync(alocareId);
         await IncarcaAlocariAsync();
+    }
+
+    private async Task AdaugaWorkLog()
+    {
+        await WorkLogService.CreateAsync(TaskId, workLogModel);
+
+        workLogModel.Data = DateTime.Today;
+        workLogModel.OreLucrate = 1;
+        workLogModel.Descriere = null;
+
+        await IncarcaOreLucrateAsync();
+    }
+
+    private async Task StergeWorkLog(Guid workLogId)
+    {
+        await WorkLogService.DeleteAsync(workLogId);
+        await IncarcaOreLucrateAsync();
     }
 }

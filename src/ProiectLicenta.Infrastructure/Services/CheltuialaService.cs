@@ -95,11 +95,21 @@ public class CheltuialaService : ICheltuialaService
             .Where(tr => tr.TaskItem.ProiectId == proiectId)
             .SumAsync(tr => (decimal?)tr.CostEstimat) ?? 0m;
 
+        var totalOreEstimate = await _context.Taskuri
+            .Where(t => t.ProiectId == proiectId)
+            .SumAsync(t => (decimal?)t.OreEstimate) ?? 0m;
+
+        var totalOreLucrate = await _context.WorkLogs
+            .Where(w => w.TaskItem.ProiectId == proiectId)
+            .SumAsync(w => (decimal?)w.OreLucrate) ?? 0m;
+
         return new CosturiSumarDto
         {
             BugetPlanificat = bugetPlanificat,
             TotalCheltuit = totalCheltuit,
-            TotalEstimatResurse = totalEstimatResurse
+            TotalEstimatResurse = totalEstimatResurse,
+            TotalOreEstimate = totalOreEstimate,
+            TotalOreLucrate = totalOreLucrate
         };
     }
 }
