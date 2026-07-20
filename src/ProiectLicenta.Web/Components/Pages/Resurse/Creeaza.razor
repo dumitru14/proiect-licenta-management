@@ -1,0 +1,85 @@
+@page "/resurse/nou"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "TenantAdmin,ProjectManager")]
+
+@using Microsoft.AspNetCore.Authorization
+@using ProiectLicenta.Application.Resurse
+@using ProiectLicenta.Application.Utilizatori
+@using ProiectLicenta.Domain.Enums
+
+@inject IResursaService ResursaService
+@inject IUserDirectoryService UserDirectoryService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Resursă nouă</PageTitle>
+
+<h1>Resursă nouă</h1>
+
+<EditForm Model="model" OnValidSubmit="Salveaza" FormName="creare-resursa" class="col-lg-6">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="text-danger" />
+
+    <div class="mb-3">
+        <label class="form-label">Nume</label>
+        <InputText @bind-Value="model.Nume" class="form-control" />
+        <ValidationMessage For="() => model.Nume" class="text-danger" />
+    </div>
+
+    <div class="row">
+        <div class="col mb-3">
+            <label class="form-label">Tip</label>
+            <InputSelect @bind-Value="model.Tip" class="form-select">
+                @foreach (var t in Enum.GetValues<TipResursa>())
+                {
+                    <option value="@t">@t.LaEticheta()</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="col mb-3">
+            <label class="form-label">Unitate de măsură</label>
+            <InputText @bind-Value="model.UnitateMasura" class="form-control" />
+            <ValidationMessage For="() => model.UnitateMasura" class="text-danger" />
+        </div>
+        <div class="col mb-3">
+            <label class="form-label">Cost / unitate (RON)</label>
+            <InputNumber @bind-Value="model.CostPerUnitate" class="form-control" />
+            <ValidationMessage For="() => model.CostPerUnitate" class="text-danger" />
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Utilizator asociat (opțional, pt. resurse umane)</label>
+        <InputSelect @bind-Value="utilizatorIdText" class="form-select">
+            <option value="">— fără —</option>
+            @foreach (var u in utilizatori)
+            {
+                <option value="@u.Id">@u.NumeComplet</option>
+            }
+        </InputSelect>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Creează resursă</button>
+    <a href="resurse" class="btn btn-link">Renunță</a>
+</EditForm>
+
+@code {
+    private readonly ResursaFormDto model = new();
+    private List<UtilizatorDto> utilizatori = new();
+
+    private string utilizatorIdText
+    {
+        get => model.UtilizatorId?.ToString() ?? "";
+        set => model.UtilizatorId = Guid.TryParse(value, out var g) ? g : null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        utilizatori = await UserDirectoryService.GetUtilizatoriTenantCurentAsync();
+    }
+
+    private async Task Salveaza()
+    {
+        var resursaId = await ResursaService.CreateAsync(model);
+        NavigationManager.NavigateTo($"resurse/{resursaId}");
+    }
+}

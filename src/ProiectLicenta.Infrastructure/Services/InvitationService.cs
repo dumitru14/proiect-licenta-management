@@ -1,0 +1,220 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using ProiectLicenta.Application.Common.Interfaces;
+using ProiectLicenta.Application.Invitatii;
+using ProiectLicenta.Application.Proiecte;
+using ProiectLicenta.Domain.Common;
+using ProiectLicenta.Domain.Entities;
+using ProiectLicenta.Domain.Enums;
+using ProiectLicenta.Infrastructure.Data;
+
+namespace ProiectLicenta.Infrastructure.Services;
+
+public class InvitationService : IInvitationService
+{
+    private const int ZileValabilitate = 7;
+
+    private readonly AppDbContext _context;
+    private readonly ICurrentUserContext _currentUserContext;
+    private readonly UserManager<ApplicationUser> _userManager;
+
+    public InvitationService(
+        AppDbContext context, ICurrentUserContext currentUserContext, UserManager<ApplicationUser> userManager)
+    {
+        _context = context;
+        _currentUserContext = currentUserContext;
+        _userManager = userManager;
+    }
+
+    public async Task<List<InvitationDto>> GetInvitatiiTenantCurentAsync()
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var tenantId = _currentUserContext.TenantId!.Value;
+
+        // Invitation nu are filtru global de tenant (vezi decizii-arhitecturale.md #2),
+        // deci filtrăm explicit aici.
+        return await _context.Invitatii
+            .Where(i => i.TenantId == tenantId)
+            .OrderByDescending(i => i.CreatedAt)
+            .Select(i => new InvitationDto
+            {
+                Id = i.Id,
+                Email = i.Email,
+                NumeComplet = i.Prenume + " " + i.Nume,
+                RolGlobal = i.RolGlobal,
+                Status = i.Status,
+                DataExpirare = i.DataExpirare,
+                Token = i.Token,
+                ProiectNume = i.Proiect != null ? i.Proiect.Nume : null,
+                RolProiect = i.RolProiect
+            })
+            .ToListAsync();
+    }
+
+    public async Task<List<ProiectOptiuneDto>> GetProiecteTenantCurentAsync()
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+
+        // Proiect are deja filtrul global de tenant — nu e nevoie de Where suplimentar.
+        return await _context.Proiecte
+            .OrderBy(p => p.Nume)
+            .Select(p => new ProiectOptiuneDto { Id = p.Id, Nume = p.Nume })
+            .ToListAsync();
+    }
+
+    public async Task<(bool Succes, string? Token, string? Eroare)> CreateAsync(InvitationFormDto dto)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var tenantId = _currentUserContext.TenantId!.Value;
+        var creatorUserId = _currentUserContext.UserId!.Value;
+
+        var emailNormalizat = dto.Email.Trim().ToUpperInvariant();
+
+        var existaUtilizator = await _context.Users
+            .AnyAsync(u => u.TenantId == tenantId && u.NormalizedEmail == emailNormalizat);
+        if (existaUtilizator)
+        {
+            return (false, null, "Există deja un utilizator cu acest email în organizație.");
+        }
+
+        var existaInvitatiePendinte = await _context.Invitatii
+            .AnyAsync(i => i.TenantId == tenantId && i.Status == StatusInvitatie.Pending
+                && i.Email.ToUpper() == emailNormalizat);
+        if (existaInvitatiePendinte)
+        {
+            return (false, null, "Există deja o invitație în așteptare pentru acest email.");
+        }
+
+        if (dto.ProiectId.HasValue)
+        {
+            // RoluriProiect.RolProiect fără proiect nu are sens — validăm perechea.
+            if (!dto.RolProiect.HasValue)
+            {
+                return (false, null, "Alege un rol pe proiect, sau lasă proiectul necompletat.");
+            }
+
+            var proiectulExista = await _context.Proiecte.AnyAsync(p => p.Id == dto.ProiectId.Value);
+            if (!proiectulExista)
+            {
+                return (false, null, "Proiectul selectat nu a fost găsit.");
+            }
+        }
+
+        var invitatie = new Invitation
+        {
+            TenantId = tenantId,
+            Email = dto.Email.Trim(),
+            Prenume = dto.Prenume.Trim(),
+            Nume = dto.Nume.Trim(),
+            RolGlobal = dto.RolGlobal,
+            DataExpirare = DateTime.UtcNow.AddDays(ZileValabilitate),
+            ProiectId = dto.ProiectId,
+            RolProiect = dto.ProiectId.HasValue ? dto.RolProiect : null,
+            CreatedBy = creatorUserId
+        };
+        _context.Invitatii.Add(invitatie);
+
+        await _context.SaveChangesAsync();
+        return (true, invitatie.Token, null);
+    }
+
+    public async Task RevocaAsync(Guid invitationId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var tenantId = _currentUserContext.TenantId!.Value;
+
+        var invitatie = await _context.Invitatii
+            .FirstOrDefaultAsync(i => i.Id == invitationId && i.TenantId == tenantId);
+        if (invitatie is null || invitatie.Status != StatusInvitatie.Pending)
+        {
+            return;
+        }
+
+        invitatie.Status = StatusInvitatie.Revocata;
+        invitatie.UpdatedAt = DateTime.UtcNow;
+        invitatie.ModifiedBy = _currentUserContext.UserId;
+
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task<InvitationAcceptDto?> GetByTokenAsync(string token)
+    {
+        // Fără filtru de tenant (persoana invitată nu e autentificată încă — vezi
+        // decizii-arhitecturale.md #2), deci căutăm direct după Token, care e unic.
+        var invitatie = await _context.Invitatii
+            .Include(i => i.Tenant)
+            .Include(i => i.Proiect)
+            .FirstOrDefaultAsync(i => i.Token == token);
+
+        if (invitatie is null)
+        {
+            return null;
+        }
+
+        if (invitatie.Status == StatusInvitatie.Pending && invitatie.DataExpirare < DateTime.UtcNow)
+        {
+            invitatie.Status = StatusInvitatie.Expirata;
+            await _context.SaveChangesAsync();
+        }
+
+        if (invitatie.Status != StatusInvitatie.Pending)
+        {
+            return null;
+        }
+
+        return new InvitationAcceptDto
+        {
+            Email = invitatie.Email,
+            NumeComplet = $"{invitatie.Prenume} {invitatie.Nume}",
+            NumeTenant = invitatie.Tenant.Nume,
+            RolGlobalEticheta = invitatie.RolGlobal,
+            ProiectNume = invitatie.Proiect?.Nume,
+            RolProiectEticheta = invitatie.RolProiect?.LaEticheta()
+        };
+    }
+
+    public async Task<(bool Succes, string? Eroare)> AcceptAsync(string token, string parola)
+    {
+        var invitatie = await _context.Invitatii.FirstOrDefaultAsync(i => i.Token == token);
+        if (invitatie is null || invitatie.Status != StatusInvitatie.Pending
+            || invitatie.DataExpirare < DateTime.UtcNow)
+        {
+            return (false, "Invitația nu mai este validă.");
+        }
+
+        var user = new ApplicationUser
+        {
+            TenantId = invitatie.TenantId,
+            UserName = invitatie.Email,
+            Email = invitatie.Email,
+            EmailConfirmed = true,
+            Prenume = invitatie.Prenume,
+            Nume = invitatie.Nume
+        };
+
+        var rezultatCreare = await _userManager.CreateAsync(user, parola);
+        if (!rezultatCreare.Succeeded)
+        {
+            return (false, string.Join(" ", rezultatCreare.Errors.Select(e => e.Description)));
+        }
+
+        await _userManager.AddToRoleAsync(user, invitatie.RolGlobal);
+
+        if (invitatie.ProiectId.HasValue && invitatie.RolProiect.HasValue)
+        {
+            _context.RoluriProiect.Add(new RolProiect
+            {
+                TenantId = invitatie.TenantId,
+                ProiectId = invitatie.ProiectId.Value,
+                UtilizatorId = user.Id,
+                Rol = invitatie.RolProiect.Value
+            });
+        }
+
+        invitatie.Status = StatusInvitatie.Acceptata;
+        invitatie.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return (true, null);
+    }
+}

@@ -1,0 +1,93 @@
+@page "/calendar/nou"
+@rendermode InteractiveServer
+
+@using ProiectLicenta.Application.Calendar
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Domain.Enums
+
+@inject IEvenimentCalendarService EvenimentCalendarService
+@inject IProiectService ProiectService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Eveniment nou</PageTitle>
+
+<h1>Eveniment nou</h1>
+
+<EditForm Model="model" OnValidSubmit="Salveaza" FormName="creare-eveniment" class="col-lg-6">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="text-danger" />
+
+    <div class="mb-3">
+        <label class="form-label">Titlu</label>
+        <InputText @bind-Value="model.Titlu" class="form-control" />
+        <ValidationMessage For="() => model.Titlu" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Descriere</label>
+        <InputTextArea @bind-Value="model.Descriere" class="form-control" rows="3" />
+    </div>
+
+    <div class="row">
+        <div class="col mb-3">
+            <label class="form-label">Data început</label>
+            <InputDate @bind-Value="model.DataInceput" class="form-control" />
+        </div>
+        <div class="col mb-3">
+            <label class="form-label">Data sfârșit</label>
+            <InputDate @bind-Value="model.DataSfarsit" class="form-control" />
+        </div>
+    </div>
+
+    <div class="form-check mb-3">
+        <InputCheckbox @bind-Value="model.EsteToataZiua" class="form-check-input" id="esteToataZiua" />
+        <label class="form-check-label" for="esteToataZiua">Toată ziua</label>
+    </div>
+
+    <div class="row">
+        <div class="col mb-3">
+            <label class="form-label">Tip</label>
+            <InputSelect @bind-Value="model.TipEveniment" class="form-select">
+                @foreach (var t in Enum.GetValues<TipEvenimentCalendar>())
+                {
+                    <option value="@t">@t.LaEticheta()</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="col mb-3">
+            <label class="form-label">Proiect (opțional)</label>
+            <InputSelect @bind-Value="proiectIdText" class="form-select">
+                <option value="">— fără (eveniment general) —</option>
+                @foreach (var p in proiecte)
+                {
+                    <option value="@p.Id">@p.Nume</option>
+                }
+            </InputSelect>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Creează eveniment</button>
+    <a href="calendar" class="btn btn-link">Renunță</a>
+</EditForm>
+
+@code {
+    private readonly EvenimentCalendarFormDto model = new();
+    private List<ProiectListItemDto> proiecte = new();
+
+    private string proiectIdText
+    {
+        get => model.ProiectId?.ToString() ?? "";
+        set => model.ProiectId = Guid.TryParse(value, out var g) ? g : null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        proiecte = await ProiectService.GetProiecteAccesibileAsync();
+    }
+
+    private async Task Salveaza()
+    {
+        await EvenimentCalendarService.CreateAsync(model);
+        NavigationManager.NavigateTo("calendar");
+    }
+}

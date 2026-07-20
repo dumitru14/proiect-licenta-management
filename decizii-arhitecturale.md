@@ -147,3 +147,38 @@ un punct din care apelantul poate citi valoarea prea devreme.
 să primească UserId/TenantId ca parametru de la apelant, niciodată — indiferent cât
 de "evident" pare că apelantul îl are deja la îndemână. Orice parametru de genul ăsta
 e o invitație la exact acest bug.
+
+## 6. `@rendermode InteractiveServer` nu funcționează pentru pagini `[AllowAnonymous]`
+
+**Bug găsit (pasul de invitații, testare manuală):** pe `/invitatie/accepta` (singura
+pagină din aplicație accesibilă unui vizitator neautentificat), formularul de setare
+a parolei arăta mereu erorile "Parola e obligatorie" / "Confirmarea parolei e
+obligatorie", indiferent ce se completa în câmpuri.
+
+**Cauza:** pagina avea `@rendermode InteractiveServer`, care are nevoie de un circuit
+SignalR live (endpoint intern `/_blazor`). Dar `FallbackPolicy` din `Program.cs`
+(`RequireAuthenticatedUser()`) se aplică implicit oricărui endpoint care nu e exceptat
+explicit — iar `/_blazor` nu era exceptat (spre deosebire de fișierele statice, vezi
+decizia #3). Un vizitator neautentificat nu putea deci niciodată stabili un circuit
+interactiv, pe nicio pagină din aplicație. Fără circuit, `EditForm` cade pe mecanismul
+de POST static "unified dispatch" (vezi decizia #4) — dar componenta reconstruită la
+acel POST pornea cu un model complet nou, gol, pentru că nu foloseam
+`[SupplyParameterFromForm]` (presupunerea greșită: "InteractiveServer nu are nevoie
+de el", adevărat doar când circuitul chiar reușește să se conecteze). Rezultat: orice
+valoare tastată se pierdea, garantat, de fiecare dată — nu era o cursă (race), ci un
+eșec sistematic pentru orice utilizator neautentificat.
+
+**De ce a "mers" la primul test manual:** browserul avea o sesiune încă autentificată
+dintr-un test anterior (ca `TenantAdmin`), deci circuitul se conecta normal și
+mascase bug-ul. Un invitat real, niciodată autentificat, l-ar fi lovit de fiecare dată.
+
+**Fix:** `/invitatie/accepta` a fost adusă la același model ca `Login.razor` — singura
+altă pagină `[AllowAnonymous]` din aplicație — fără `@rendermode` (randare statică
+server-side), `[SupplyParameterFromForm]` pe modelul de input, `EditForm` cu
+`method="post"` și validare manuală (`editContext.Validate()`) în handler-ul de submit.
+
+**Regulă generală, de reținut:** orice pagină `[AllowAnonymous]` care are nevoie de
+un formular NU trebuie să folosească `@rendermode InteractiveServer` (sau alt mod
+interactiv), decât dacă endpoint-ul `/_blazor` e exceptat explicit de la
+`FallbackPolicy`. Modelul sigur, deja validat în acest proiect, e cel din
+`Login.razor`: randare statică + POST real + `[SupplyParameterFromForm]`.

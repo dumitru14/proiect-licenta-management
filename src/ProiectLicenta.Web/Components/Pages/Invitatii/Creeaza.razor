@@ -1,0 +1,152 @@
+@page "/invitatii/nou"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "TenantAdmin")]
+
+@using Microsoft.AspNetCore.Authorization
+@using ProiectLicenta.Application.Invitatii
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Domain.Constants
+@using ProiectLicenta.Domain.Enums
+
+@inject IInvitationService InvitationService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>Invitație nouă</PageTitle>
+
+<h1>Invitație nouă</h1>
+
+@if (linkInvitatie is not null)
+{
+    <div class="alert alert-success col-lg-6">
+        <p class="mb-2">Invitație creată cu succes. Trimite acest link către <strong>@emailTrimis</strong>:</p>
+        <div class="input-group mb-2">
+            <input type="text" class="form-control" readonly value="@linkInvitatie" />
+            <button class="btn btn-outline-secondary" type="button" @onclick="CopiazaLink">Copiază link</button>
+        </div>
+        <a href="invitatii" class="btn btn-link p-0">Înapoi la listă</a>
+    </div>
+}
+else
+{
+    @if (eroare is not null)
+    {
+        <div class="alert alert-danger col-lg-6">@eroare</div>
+    }
+
+    <EditForm Model="model" OnValidSubmit="Salveaza" FormName="creare-invitatie" class="col-lg-6">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label">Email</label>
+            <InputText @bind-Value="model.Email" class="form-control" />
+            <ValidationMessage For="() => model.Email" class="text-danger" />
+        </div>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Prenume</label>
+                <InputText @bind-Value="model.Prenume" class="form-control" />
+                <ValidationMessage For="() => model.Prenume" class="text-danger" />
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Nume</label>
+                <InputText @bind-Value="model.Nume" class="form-control" />
+                <ValidationMessage For="() => model.Nume" class="text-danger" />
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Rol global</label>
+            <InputSelect @bind-Value="model.RolGlobal" class="form-select">
+                @foreach (var rol in RoluriGlobale.Toate)
+                {
+                    <option value="@rol">@rol</option>
+                }
+            </InputSelect>
+        </div>
+
+        <hr />
+        <p class="text-muted">Opțional: atribuie direct un rol pe un proiect anume (aplicat automat la acceptarea invitației).</p>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Proiect</label>
+                <InputSelect @bind-Value="proiectIdText" class="form-select">
+                    <option value="">— fără —</option>
+                    @foreach (var p in proiecte)
+                    {
+                        <option value="@p.Id">@p.Nume</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Rol pe proiect</label>
+                <InputSelect @bind-Value="model.RolProiect" class="form-select" disabled="@(model.ProiectId is null)">
+                    @foreach (var r in Enum.GetValues<RolProiectTip>())
+                    {
+                        <option value="@r">@r.LaEticheta()</option>
+                    }
+                </InputSelect>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Trimite invitație</button>
+        <a href="invitatii" class="btn btn-link">Renunță</a>
+    </EditForm>
+}
+
+@code {
+    private readonly InvitationFormDto model = new() { RolGlobal = RoluriGlobale.TeamMember };
+    private List<ProiectOptiuneDto> proiecte = new();
+    private string? eroare;
+    private string? linkInvitatie;
+    private string? emailTrimis;
+
+    private string proiectIdText
+    {
+        get => model.ProiectId?.ToString() ?? "";
+        set
+        {
+            model.ProiectId = Guid.TryParse(value, out var g) ? g : null;
+            if (model.ProiectId is null)
+            {
+                model.RolProiect = null;
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        proiecte = await InvitationService.GetProiecteTenantCurentAsync();
+    }
+
+    private async Task Salveaza()
+    {
+        eroare = null;
+
+        if (model.ProiectId is not null && model.RolProiect is null)
+        {
+            model.RolProiect = RolProiectTip.Viewer;
+        }
+
+        var (succes, token, mesajEroare) = await InvitationService.CreateAsync(model);
+        if (!succes)
+        {
+            eroare = mesajEroare;
+            return;
+        }
+
+        emailTrimis = model.Email;
+        linkInvitatie = $"{NavigationManager.BaseUri}invitatie/accepta?token={token}";
+    }
+
+    private async Task CopiazaLink()
+    {
+        if (linkInvitatie is not null)
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", linkInvitatie);
+        }
+    }
+}

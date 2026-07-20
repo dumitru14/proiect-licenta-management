@@ -1,0 +1,130 @@
+@page "/calendar/{EvenimentId:guid}/editeaza"
+@rendermode InteractiveServer
+
+@using ProiectLicenta.Application.Calendar
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Domain.Enums
+
+@inject IEvenimentCalendarService EvenimentCalendarService
+@inject IProiectService ProiectService
+@inject NavigationManager NavigationManager
+
+<PageTitle>@(eveniment?.Titlu ?? "Eveniment")</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (eveniment is null)
+{
+    <div class="alert alert-danger">Evenimentul nu a fost găsit.</div>
+}
+else
+{
+    <h1>@eveniment.Titlu</h1>
+
+    <EditForm Model="model" OnValidSubmit="Salveaza" FormName="editare-eveniment" class="col-lg-6">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label">Titlu</label>
+            <InputText @bind-Value="model.Titlu" class="form-control" />
+            <ValidationMessage For="() => model.Titlu" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Descriere</label>
+            <InputTextArea @bind-Value="model.Descriere" class="form-control" rows="3" />
+        </div>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Data început</label>
+                <InputDate @bind-Value="model.DataInceput" class="form-control" />
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Data sfârșit</label>
+                <InputDate @bind-Value="model.DataSfarsit" class="form-control" />
+            </div>
+        </div>
+
+        <div class="form-check mb-3">
+            <InputCheckbox @bind-Value="model.EsteToataZiua" class="form-check-input" id="esteToataZiua" />
+            <label class="form-check-label" for="esteToataZiua">Toată ziua</label>
+        </div>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Tip</label>
+                <InputSelect @bind-Value="model.TipEveniment" class="form-select">
+                    @foreach (var t in Enum.GetValues<TipEvenimentCalendar>())
+                    {
+                        <option value="@t">@t.LaEticheta()</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Proiect (opțional)</label>
+                <InputSelect @bind-Value="proiectIdText" class="form-select">
+                    <option value="">— fără (eveniment general) —</option>
+                    @foreach (var p in proiecte)
+                    {
+                        <option value="@p.Id">@p.Nume</option>
+                    }
+                </InputSelect>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Salvează</button>
+        <button type="button" class="btn btn-outline-danger" @onclick="Sterge">Șterge eveniment</button>
+        <a href="calendar" class="btn btn-link">Înapoi la calendar</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public Guid EvenimentId { get; set; }
+
+    private bool seIncarca = true;
+    private EvenimentCalendarDto? eveniment;
+    private readonly EvenimentCalendarFormDto model = new();
+    private List<ProiectListItemDto> proiecte = new();
+
+    private string proiectIdText
+    {
+        get => model.ProiectId?.ToString() ?? "";
+        set => model.ProiectId = Guid.TryParse(value, out var g) ? g : null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        eveniment = await EvenimentCalendarService.GetByIdAsync(EvenimentId);
+        if (eveniment is not null)
+        {
+            model.Titlu = eveniment.Titlu;
+            model.Descriere = eveniment.Descriere;
+            model.DataInceput = eveniment.DataInceput;
+            model.DataSfarsit = eveniment.DataSfarsit;
+            model.EsteToataZiua = eveniment.EsteToataZiua;
+            model.TipEveniment = eveniment.TipEveniment;
+            model.ProiectId = eveniment.ProiectId;
+
+            proiecte = await ProiectService.GetProiecteAccesibileAsync();
+        }
+
+        seIncarca = false;
+    }
+
+    private async Task Salveaza()
+    {
+        await EvenimentCalendarService.UpdateAsync(EvenimentId, model);
+        NavigationManager.NavigateTo("calendar");
+    }
+
+    private async Task Sterge()
+    {
+        await EvenimentCalendarService.DeleteAsync(EvenimentId);
+        NavigationManager.NavigateTo("calendar");
+    }
+}

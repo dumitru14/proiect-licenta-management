@@ -1,0 +1,118 @@
+@page "/invitatie/accepta"
+@attribute [AllowAnonymous]
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authorization
+@using ProiectLicenta.Application.Invitatii
+
+@inject IInvitationService InvitationService
+
+<PageTitle>Acceptă invitația</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-lg-5">
+        <h1 class="mb-4">Acceptă invitația</h1>
+
+        @if (contCreat)
+        {
+            <div class="alert alert-success">
+                Cont creat cu succes pentru <strong>@invitatie!.Email</strong>.
+                <a href="Account/Login">Autentifică-te acum</a>.
+            </div>
+        }
+        else if (invitatie is null)
+        {
+            <div class="alert alert-danger">Invitația este invalidă, a expirat sau a fost deja folosită.</div>
+        }
+        else
+        {
+            <div class="lin-card fade-in mb-4">
+                <p class="mb-1"><strong>@invitatie.NumeComplet</strong> — @invitatie.Email</p>
+                <p class="mb-1 text-muted">Organizație: @invitatie.NumeTenant</p>
+                <p class="mb-1 text-muted">Rol: @invitatie.RolGlobalEticheta</p>
+                @if (invitatie.ProiectNume is not null)
+                {
+                    <p class="mb-0 text-muted">Proiect: @invitatie.ProiectNume (@invitatie.RolProiectEticheta)</p>
+                }
+            </div>
+
+            @if (eroare is not null)
+            {
+                <div class="alert alert-danger">@eroare</div>
+            }
+
+            <EditForm EditContext="editContext" method="post" OnSubmit="AcceptaInvitatia" FormName="acceptare-invitatie">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="mb-3">
+                    <label class="form-label">Parolă</label>
+                    <InputText type="password" @bind-Value="Input.Parola" class="form-control" autocomplete="new-password" />
+                    <ValidationMessage For="() => Input.Parola" class="text-danger" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Confirmă parola</label>
+                    <InputText type="password" @bind-Value="Input.ConfirmaParola" class="form-control" autocomplete="new-password" />
+                    <ValidationMessage For="() => Input.ConfirmaParola" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-primary">Creează contul</button>
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    private string? Token { get; set; }
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = default!;
+
+    private EditContext editContext = default!;
+    private bool contCreat;
+    private InvitationAcceptDto? invitatie;
+    private string? eroare;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        editContext = new EditContext(Input);
+
+        if (!string.IsNullOrEmpty(Token))
+        {
+            invitatie = await InvitationService.GetByTokenAsync(Token);
+        }
+    }
+
+    private async Task AcceptaInvitatia()
+    {
+        eroare = null;
+
+        if (!editContext.Validate())
+        {
+            return;
+        }
+
+        var (succes, mesajEroare) = await InvitationService.AcceptAsync(Token!, Input.Parola);
+        if (!succes)
+        {
+            eroare = mesajEroare;
+            return;
+        }
+
+        contCreat = true;
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Parola e obligatorie.")]
+        [DataType(DataType.Password)]
+        public string Parola { get; set; } = "";
+
+        [Required(ErrorMessage = "Confirmarea parolei e obligatorie.")]
+        [DataType(DataType.Password)]
+        [Compare(nameof(Parola), ErrorMessage = "Parolele nu coincid.")]
+        public string ConfirmaParola { get; set; } = "";
+    }
+}

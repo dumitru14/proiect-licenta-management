@@ -18,6 +18,10 @@ public class Invitation : BaseEntity
 
     public string Email { get; set; } = string.Empty;
 
+    public string Prenume { get; set; } = string.Empty;
+
+    public string Nume { get; set; } = string.Empty;
+
     /// <summary>Rolul global (RoluriGlobale) atribuit la acceptarea invitației.</summary>
     public string RolGlobal { get; set; } = string.Empty;
 
@@ -27,4 +31,10 @@ public class Invitation : BaseEntity
     public StatusInvitatie Status { get; set; } = StatusInvitatie.Pending;
 
     public DateTime DataExpirare { get; set; }
+
+    /// <summary>Atribuire opțională de rol pe un proiect anume, aplicată la acceptare (vezi RolProiect).</summary>
+    public Guid? ProiectId { get; set; }
+    public Proiect? Proiect { get; set; }
+
+    public RolProiectTip? RolProiect { get; set; }
 }

@@ -25,15 +25,19 @@ else
             <h1>@proiect.Nume</h1>
             <p class="text-muted mb-0">@proiect.Descriere</p>
         </div>
-        @if (proiect.RolCurent == RolProiectTip.Owner)
-        {
-            <a class="btn btn-outline-secondary" href="proiecte/@ProiectId/editeaza">Editează proiect</a>
-        }
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-primary" href="proiecte/@ProiectId/gantt">Diagramă Gantt</a>
+            <a class="btn btn-outline-primary" href="proiecte/@ProiectId/costuri">Costuri</a>
+            @if (proiect.RolCurent == RolProiectTip.Owner)
+            {
+                <a class="btn btn-outline-secondary" href="proiecte/@ProiectId/editeaza">Editează proiect</a>
+            }
+        </div>
     </div>
 
     <div class="row mb-4">
-        <div class="col-auto"><span class="badge bg-primary">@proiect.Status</span></div>
-        <div class="col-auto"><span class="badge bg-secondary">Prioritate: @proiect.Prioritate</span></div>
+        <div class="col-auto"><span class="badge bg-primary">@proiect.Status.LaEticheta()</span></div>
+        <div class="col-auto"><span class="badge bg-secondary">Prioritate: @proiect.Prioritate.LaEticheta()</span></div>
         <div class="col-auto text-muted">Termen: @proiect.DataFinalizarePlanificata.ToString("dd.MM.yyyy")</div>
         <div class="col-auto text-muted">Buget: @proiect.BugetPlanificat.ToString("N2") RON</div>
     </div>
@@ -52,36 +56,38 @@ else
     }
     else
     {
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead>
-                    <tr>
-                        <th>Titlu</th>
-                        <th>Status</th>
-                        <th>Termen</th>
-                        <th>% Finalizare</th>
-                        <th>Asignat</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var t in taskuri)
-                    {
-                        <tr style="cursor:pointer" @onclick="() => NavigheazaLaTask(t.Id)">
-                            <td>
-                                @if (t.EsteMilestone)
-                                {
-                                    <span class="bi bi-flag-fill text-warning me-1" title="Milestone"></span>
-                                }
-                                @t.Titlu
-                            </td>
-                            <td>@t.Status</td>
-                            <td>@t.DataScadenta.ToString("dd.MM.yyyy")</td>
-                            <td>@t.ProcentFinalizare%</td>
-                            <td>@(t.AsignatNumeComplet ?? "—")</td>
+        <div class="lin-card fade-in">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Titlu</th>
+                            <th>Status</th>
+                            <th>Termen</th>
+                            <th>% Finalizare</th>
+                            <th>Asignat</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in taskuri)
+                        {
+                            <tr class="lin-row-hover" style="cursor:pointer" @onclick="() => NavigheazaLaTask(t.Id)">
+                                <td>
+                                    @if (t.EsteMilestone)
+                                    {
+                                        <span class="me-1" title="Milestone">🚩</span>
+                                    }
+                                    @t.Titlu
+                                </td>
+                                <td>@t.Status.LaEticheta()</td>
+                                <td>@t.DataScadenta.ToString("dd.MM.yyyy")</td>
+                                <td>@t.ProcentFinalizare%</td>
+                                <td>@(t.AsignatNumeComplet ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     }
 }

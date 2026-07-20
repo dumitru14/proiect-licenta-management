@@ -1,0 +1,87 @@
+@page "/alerte"
+@rendermode InteractiveServer
+
+@using ProiectLicenta.Application.Alerte
+@using ProiectLicenta.Domain.Enums
+
+@inject IAlertaService AlertaService
+
+<PageTitle>Alerte</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Alerte</h1>
+    <button class="btn btn-outline-secondary" @onclick="Reverifica">Reverifică</button>
+</div>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (alerte.Count == 0)
+{
+    <p class="text-muted">Nicio alertă momentan.</p>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var a in alerte)
+        {
+            <div class="list-group-item d-flex justify-content-between align-items-start @(a.EsteCitita ? "" : "list-group-item-warning")">
+                <div>
+                    <div>
+                        <span class="badge @TipCssClass(a.TipAlerta) me-2">@a.TipAlerta.LaEticheta()</span>
+                        @a.Mesaj
+                    </div>
+                    <div class="text-muted small">
+                        @a.DataDeclansare.ToString("dd.MM.yyyy HH:mm")
+                        @if (a.ProiectNume is not null)
+                        {
+                            <span> — proiect: @a.ProiectNume</span>
+                        }
+                    </div>
+                </div>
+                @if (!a.EsteCitita)
+                {
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => MarcheazaCitita(a.Id)">Marchează ca citită</button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool seIncarca = true;
+    private List<AlertaDto> alerte = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AlertaService.GenereazaAlerteAsync();
+        await IncarcaAsync();
+    }
+
+    private async Task IncarcaAsync()
+    {
+        alerte = await AlertaService.GetAlerteUtilizatorCurentAsync();
+        seIncarca = false;
+    }
+
+    private async Task Reverifica()
+    {
+        await AlertaService.GenereazaAlerteAsync();
+        await IncarcaAsync();
+    }
+
+    private async Task MarcheazaCitita(Guid alertaId)
+    {
+        await AlertaService.MarcheazaCititaAsync(alertaId);
+        await IncarcaAsync();
+    }
+
+    private static string TipCssClass(TipAlerta tip) => tip switch
+    {
+        TipAlerta.TaskIntarziat => "bg-danger",
+        TipAlerta.TermenApropiat => "bg-warning",
+        TipAlerta.Mentiune => "bg-info",
+        _ => "bg-secondary"
+    };
+}

@@ -1,0 +1,118 @@
+@page "/invitatii"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "TenantAdmin")]
+
+@using Microsoft.AspNetCore.Authorization
+@using ProiectLicenta.Application.Invitatii
+@using ProiectLicenta.Domain.Enums
+
+@inject IInvitationService InvitationService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>Invitații</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Invitații</h1>
+    <a class="btn btn-primary" href="invitatii/nou">+ Invitație nouă</a>
+</div>
+
+@if (invitatii is null)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (invitatii.Count == 0)
+{
+    <p class="text-muted">Nicio invitație trimisă încă.</p>
+}
+else
+{
+    <div class="lin-card fade-in">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        <th>Nume</th>
+                        <th>Rol global</th>
+                        <th>Rol proiect</th>
+                        <th>Stare</th>
+                        <th>Expiră la</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var i in invitatii)
+                    {
+                        <tr>
+                            <td>@i.Email</td>
+                            <td>@i.NumeComplet</td>
+                            <td>@i.RolGlobal</td>
+                            <td>
+                                @if (i.ProiectNume is not null)
+                                {
+                                    @($"{i.ProiectNume} — {i.RolProiect!.Value.LaEticheta()}")
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td>
+                                @switch (i.Status)
+                                {
+                                    case StatusInvitatie.Pending:
+                                        <span class="badge bg-warning text-dark">În așteptare</span>
+                                        break;
+                                    case StatusInvitatie.Acceptata:
+                                        <span class="badge bg-success">Acceptată</span>
+                                        break;
+                                    case StatusInvitatie.Expirata:
+                                        <span class="badge bg-secondary">Expirată</span>
+                                        break;
+                                    case StatusInvitatie.Revocata:
+                                        <span class="badge bg-danger">Revocată</span>
+                                        break;
+                                }
+                            </td>
+                            <td>@i.DataExpirare.ToString("dd.MM.yyyy")</td>
+                            <td class="text-end">
+                                @if (i.Status == StatusInvitatie.Pending)
+                                {
+                                    <button class="btn btn-sm btn-outline-secondary me-2" @onclick="() => CopiazaLink(i.Token)">Copiază link</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => Revoca(i.Id)">Revocă</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<InvitationDto>? invitatii;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Incarca();
+    }
+
+    private async Task Incarca()
+    {
+        invitatii = await InvitationService.GetInvitatiiTenantCurentAsync();
+    }
+
+    private async Task CopiazaLink(string token)
+    {
+        var link = $"{NavigationManager.BaseUri}invitatie/accepta?token={token}";
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", link);
+    }
+
+    private async Task Revoca(Guid invitationId)
+    {
+        await InvitationService.RevocaAsync(invitationId);
+        await Incarca();
+    }
+}

@@ -1,7 +1,235 @@
-﻿@page "/"
+@page "/"
+@rendermode InteractiveServer
 
-<PageTitle>Home</PageTitle>
+@using ProiectLicenta.Application.Dashboard
+@using ProiectLicenta.Domain.Enums
 
-<h1>Hello, world!</h1>
+@inject IDashboardService DashboardService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
 
-Welcome to your new app.
+<PageTitle>Dashboard</PageTitle>
+
+<h1 class="mb-1">Dashboard</h1>
+<p class="lin-subtitle mb-4">Situația proiectelor tale, la zi.</p>
+
+@if (dashboard is null)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else
+{
+    <div class="row g-3 mb-4 fade-in">
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover stat-tile">
+                <div class="stat-tile-label">Proiecte active</div>
+                <div class="stat-tile-value" id="stat-proiecte-active">0</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover stat-tile">
+                <div class="stat-tile-label">Taskuri deschise</div>
+                <div class="stat-tile-value" id="stat-taskuri-deschise">0</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover stat-tile">
+                <div class="stat-tile-label">Taskuri întârziate</div>
+                <div class="stat-tile-value @(dashboard.TaskuriIntarziate > 0 ? "stat-tile-value-critical" : "")" id="stat-taskuri-intarziate">0</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover stat-tile">
+                <div class="stat-tile-label">Alerte necitite</div>
+                <div class="stat-tile-value @(dashboard.AlerteNecitite > 0 ? "stat-tile-value-warning" : "")" id="stat-alerte-necitite">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4 fade-in">
+        <div class="col-lg-6">
+            <div class="lin-card section-panel">
+                <h5 class="section-title">Proiecte după status</h5>
+                @if (dashboard.ProiectePeStatus.Count == 0)
+                {
+                    <p class="lin-muted">Niciun proiect încă.</p>
+                }
+                else
+                {
+                    <div id="chart-proiecte-status"></div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="lin-card section-panel">
+                <h5 class="section-title">Taskuri după status</h5>
+                @if (dashboard.TaskuriPeStatus.Count == 0)
+                {
+                    <p class="lin-muted">Niciun task încă.</p>
+                }
+                else
+                {
+                    <div id="chart-taskuri-status"></div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4 fade-in">
+        <div class="col-lg-5">
+            <div class="lin-card section-panel budget-hero">
+                <h5 class="section-title">Buget utilizat</h5>
+                <p class="lin-muted mb-0">Cheltuit vs. planificat, pe toate proiectele tale.</p>
+                <div id="chart-buget-radial"></div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="lin-card section-panel">
+                <h5 class="section-title">Buget pe proiect</h5>
+                @if (dashboard.BugetPeProiect.Count == 0)
+                {
+                    <p class="lin-muted">Niciun proiect încă.</p>
+                }
+                else
+                {
+                    @for (var i = 0; i < dashboard.BugetPeProiect.Count; i++)
+                    {
+                        var b = dashboard.BugetPeProiect[i];
+                        var idx = i;
+                        var procentUtilizat = b.BugetPlanificat > 0
+                            ? (double)(b.TotalCheltuit / b.BugetPlanificat) * 100
+                            : (b.TotalCheltuit > 0 ? 100 : 0);
+                        var depaseste = b.TotalCheltuit > b.BugetPlanificat;
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between">
+                                <span class="budget-project-link" @onclick="() => DeschideProiect(b.ProiectId)">@b.ProiectNume</span>
+                                <span class="lin-muted small">@b.TotalCheltuit.ToString("N0") / @b.BugetPlanificat.ToString("N0") RON</span>
+                            </div>
+                            <div class="budget-meter-track">
+                                <div class="budget-meter-fill @(depaseste ? "budget-over" : "budget-ok")" id="@($"budget-meter-{idx}")" style="width:@(Math.Min(100, procentUtilizat).ToString(System.Globalization.CultureInfo.InvariantCulture))%;"></div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4 fade-in">
+        <div class="col-12">
+            <div class="lin-card section-panel">
+                <h5 class="section-title">Taskuri cu termen apropiat / întârziate</h5>
+                @if (dashboard.TaskuriTermenApropiat.Count == 0)
+                {
+                    <p class="lin-muted">Niciun task cu termen în următoarele 7 zile.</p>
+                }
+                else
+                {
+                    <div class="lin-list-group">
+                        @foreach (var t in dashboard.TaskuriTermenApropiat)
+                        {
+                            <div class="lin-list-item lin-row-hover" @onclick="() => DeschideTask(t.ProiectId, t.TaskId)">
+                                <span>
+                                    @if (t.EsteIntarziat)
+                                    {
+                                        <span class="badge bg-danger me-2">Întârziat</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning me-2">Apropiat</span>
+                                    }
+                                    @t.Titlu <span class="lin-muted small">(@t.ProiectNume)</span>
+                                </span>
+                                <span class="lin-muted small">@t.DataScadenta.ToString("dd.MM.yyyy")</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private DashboardDto? dashboard;
+    private bool graficeInitializate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        dashboard = await DashboardService.GetDashboardAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (dashboard is not null && !graficeInitializate)
+        {
+            graficeInitializate = true;
+            await InitializeazaGraficeAsync();
+        }
+    }
+
+    private async Task InitializeazaGraficeAsync()
+    {
+        if (dashboard is null)
+        {
+            return;
+        }
+
+        await JS.InvokeVoidAsync("dashboardInterop.countUp", "stat-proiecte-active", dashboard.ProiecteActive, 800);
+        await JS.InvokeVoidAsync("dashboardInterop.countUp", "stat-taskuri-deschise", dashboard.TaskuriDeschise, 800);
+        await JS.InvokeVoidAsync("dashboardInterop.countUp", "stat-taskuri-intarziate", dashboard.TaskuriIntarziate, 800);
+        await JS.InvokeVoidAsync("dashboardInterop.countUp", "stat-alerte-necitite", dashboard.AlerteNecitite, 800);
+
+        if (dashboard.ProiectePeStatus.Count > 0)
+        {
+            var categorii = dashboard.ProiectePeStatus.Select(s => s.Status.LaEticheta()).ToArray();
+            var valori = dashboard.ProiectePeStatus.Select(s => s.Numar).ToArray();
+            var culori = dashboard.ProiectePeStatus.Select(s => ProiectStatusHex(s.Status)).ToArray();
+            await JS.InvokeVoidAsync("dashboardInterop.renderStatusBarChart", "chart-proiecte-status", categorii, valori, culori);
+        }
+
+        if (dashboard.TaskuriPeStatus.Count > 0)
+        {
+            var categorii = dashboard.TaskuriPeStatus.Select(s => s.Status.LaEticheta()).ToArray();
+            var valori = dashboard.TaskuriPeStatus.Select(s => s.Numar).ToArray();
+            var culori = dashboard.TaskuriPeStatus.Select(s => TaskStatusHex(s.Status)).ToArray();
+            await JS.InvokeVoidAsync("dashboardInterop.renderStatusBarChart", "chart-taskuri-status", categorii, valori, culori);
+        }
+
+        var totalPlanificat = dashboard.BugetPeProiect.Sum(b => b.BugetPlanificat);
+        var totalCheltuit = dashboard.BugetPeProiect.Sum(b => b.TotalCheltuit);
+        var procentBuget = totalPlanificat > 0 ? (double)(totalCheltuit / totalPlanificat) * 100 : 0;
+        await JS.InvokeVoidAsync("dashboardInterop.renderBudgetRadial", "chart-buget-radial", procentBuget, "Utilizat");
+
+        for (var i = 0; i < dashboard.BugetPeProiect.Count; i++)
+        {
+            await JS.InvokeVoidAsync("dashboardInterop.animateFill", $"budget-meter-{i}");
+        }
+    }
+
+    private void DeschideProiect(Guid proiectId) => NavigationManager.NavigateTo($"proiecte/{proiectId}");
+
+    private void DeschideTask(Guid proiectId, Guid taskId) => NavigationManager.NavigateTo($"proiecte/{proiectId}/taskuri/{taskId}");
+
+    private static string ProiectStatusHex(StatusProiect status) => status switch
+    {
+        StatusProiect.Planificat => "#8a8f98",
+        StatusProiect.InDesfasurare => "#5e6ad2",
+        StatusProiect.InPauza => "#eab308",
+        StatusProiect.Finalizat => "#27a644",
+        StatusProiect.Anulat => "#e5484d",
+        _ => "#8a8f98"
+    };
+
+    private static string TaskStatusHex(StatusTask status) => status switch
+    {
+        StatusTask.DeFacut => "#8a8f98",
+        StatusTask.InLucru => "#5e6ad2",
+        StatusTask.InRevizuire => "#eab308",
+        StatusTask.Finalizat => "#27a644",
+        StatusTask.Blocat => "#e5484d",
+        _ => "#8a8f98"
+    };
+}

@@ -28,30 +28,32 @@ else if (proiecte.Count == 0)
 }
 else
 {
-    <div class="table-responsive">
-        <table class="table table-hover align-middle">
-            <thead>
-                <tr>
-                    <th>Nume</th>
-                    <th>Status</th>
-                    <th>Prioritate</th>
-                    <th>Termen</th>
-                    <th>Rolul tău</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var p in proiecte)
-                {
-                    <tr style="cursor:pointer" @onclick="() => Deschide(p.Id)">
-                        <td>@p.Nume</td>
-                        <td>@p.Status</td>
-                        <td>@p.Prioritate</td>
-                        <td>@p.DataFinalizarePlanificata.ToString("dd.MM.yyyy")</td>
-                        <td><span class="badge bg-secondary">@p.RolCurent</span></td>
+    <div class="lin-card fade-in">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Nume</th>
+                        <th>Status</th>
+                        <th>Prioritate</th>
+                        <th>Termen</th>
+                        <th>Rolul tău</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var p in proiecte)
+                    {
+                        <tr class="lin-row-hover" style="cursor:pointer" @onclick="() => Deschide(p.Id)">
+                            <td>@p.Nume</td>
+                            <td>@p.Status.LaEticheta()</td>
+                            <td>@p.Prioritate.LaEticheta()</td>
+                            <td>@p.DataFinalizarePlanificata.ToString("dd.MM.yyyy")</td>
+                            <td><span class="badge bg-secondary">@p.RolCurent.LaEticheta()</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 }
 

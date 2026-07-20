@@ -58,7 +58,7 @@ else
                 <InputSelect @bind-Value="model.Status" class="form-select">
                     @foreach (var s in Enum.GetValues<StatusProiect>())
                     {
-                        <option value="@s">@s</option>
+                        <option value="@s">@s.LaEticheta()</option>
                     }
                 </InputSelect>
             </div>
@@ -67,7 +67,7 @@ else
                 <InputSelect @bind-Value="model.Prioritate" class="form-select">
                     @foreach (var p in Enum.GetValues<Prioritate>())
                     {
-                        <option value="@p">@p</option>
+                        <option value="@p">@p.LaEticheta()</option>
                     }
                 </InputSelect>
             </div>

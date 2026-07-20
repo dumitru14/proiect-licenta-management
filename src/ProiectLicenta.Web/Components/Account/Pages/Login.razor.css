@@ -1,0 +1,68 @@
+/* z-index: 0 (nu -1) — .page (MainLayout) are position:relative, deci creează propriul
+   context de stivuire; un z-index negativ aici ar cădea sub fundalul opac al paginii și
+   ar deveni complet invizibil. 0 e suficient cât timp .login-content are z-index:1. */
+.login-3d-bg {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    z-index: 0;
+    perspective: 1000px;
+    background-color: var(--lin-canvas);
+}
+
+.orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(40px);
+    opacity: 0.6;
+    transform-style: preserve-3d;
+    animation: lin-orb-float 24s var(--lin-ease) infinite alternate;
+    will-change: transform;
+}
+
+.orb-1 {
+    width: 420px;
+    height: 420px;
+    top: -120px;
+    left: -100px;
+    background: radial-gradient(circle at 30% 30%, #5e6ad2, transparent 70%);
+    animation-duration: 22s;
+}
+
+.orb-2 {
+    width: 340px;
+    height: 340px;
+    bottom: -80px;
+    right: -80px;
+    background: radial-gradient(circle at 60% 40%, #828fff, transparent 70%);
+    animation-duration: 27s;
+    animation-delay: -6s;
+}
+
+.orb-3 {
+    width: 260px;
+    height: 260px;
+    top: 45%;
+    left: 62%;
+    background: radial-gradient(circle at 50% 50%, #7a7fad, transparent 70%);
+    animation-duration: 31s;
+    animation-delay: -13s;
+}
+
+@keyframes lin-orb-float {
+    0% { transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg); }
+    50% { transform: translate3d(30px, -20px, 40px) rotateX(8deg) rotateY(10deg); }
+    100% { transform: translate3d(-25px, 25px, -30px) rotateX(-6deg) rotateY(-8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .orb {
+        animation: none;
+    }
+}
+
+.login-content {
+    position: relative;
+    z-index: 1;
+    padding-top: 8vh;
+}

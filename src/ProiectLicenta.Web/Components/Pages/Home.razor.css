@@ -1,0 +1,105 @@
+.lin-subtitle {
+    color: var(--lin-ink-subtle);
+    font-size: 0.95rem;
+}
+
+.stat-tile {
+    padding: var(--lin-space-lg);
+    height: 100%;
+}
+
+.stat-tile-label {
+    color: var(--lin-ink-subtle);
+    font-size: 0.8rem;
+    margin-bottom: 4px;
+}
+
+.stat-tile-value {
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--lin-ink);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-tile-value-critical {
+    color: var(--lin-danger);
+}
+
+.stat-tile-value-warning {
+    color: var(--lin-warning);
+}
+
+.section-panel {
+    padding: var(--lin-space-lg);
+}
+
+.section-title {
+    font-weight: 600;
+    color: var(--lin-ink);
+    margin-bottom: var(--lin-space-md);
+}
+
+.lin-muted {
+    color: var(--lin-ink-subtle);
+}
+
+.budget-hero {
+    text-align: center;
+}
+
+.budget-project-link {
+    cursor: pointer;
+    color: var(--lin-ink);
+    transition: color 0.15s var(--lin-ease);
+}
+
+.budget-project-link:hover {
+    color: var(--lin-primary-hover);
+}
+
+.budget-meter-track {
+    background-color: var(--lin-surface-3);
+    border-radius: var(--lin-radius-sm);
+    height: 8px;
+    position: relative;
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.budget-meter-fill {
+    height: 100%;
+    border-radius: var(--lin-radius-sm);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.7s var(--lin-ease);
+}
+
+.budget-meter-fill.budget-ok {
+    background: linear-gradient(90deg, var(--lin-primary), var(--lin-primary-hover));
+}
+
+.budget-meter-fill.budget-over {
+    background: linear-gradient(90deg, #b23a39, var(--lin-danger));
+}
+
+.lin-list-group {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--lin-radius-md);
+    overflow: hidden;
+    border: 1px solid var(--lin-hairline);
+}
+
+.lin-list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--lin-space-sm) var(--lin-space-md);
+    background-color: var(--lin-surface-1);
+    cursor: pointer;
+}
+
+.lin-list-item + .lin-list-item {
+    border-top: 1px solid var(--lin-hairline);
+}

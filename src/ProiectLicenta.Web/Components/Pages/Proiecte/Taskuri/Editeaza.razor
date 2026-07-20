@@ -4,11 +4,13 @@
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 @using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Resurse
 @using ProiectLicenta.Application.Taskuri
 @using ProiectLicenta.Application.Utilizatori
 @using ProiectLicenta.Domain.Enums
 
 @inject ITaskItemService TaskItemService
+@inject IResursaService ResursaService
 @inject IUserDirectoryService UserDirectoryService
 @inject IAuthorizationService AuthorizationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -64,7 +66,7 @@ else
                     <InputSelect @bind-Value="model.Status" class="form-select">
                         @foreach (var s in Enum.GetValues<StatusTask>())
                         {
-                            <option value="@s">@s</option>
+                            <option value="@s">@s.LaEticheta()</option>
                         }
                     </InputSelect>
                 </div>
@@ -73,7 +75,7 @@ else
                     <InputSelect @bind-Value="model.Prioritate" class="form-select">
                         @foreach (var p in Enum.GetValues<Prioritate>())
                         {
-                            <option value="@p">@p</option>
+                            <option value="@p">@p.LaEticheta()</option>
                         }
                     </InputSelect>
                 </div>
@@ -128,7 +130,7 @@ else
             @foreach (var d in dependentePredecesoare)
             {
                 <li class="list-group-item d-flex justify-content-between align-items-center">
-                    <span>@d.PredecesorTitlu <span class="badge bg-light text-dark">@d.TipDependenta</span></span>
+                    <span>@d.PredecesorTitlu <span class="badge bg-light text-dark">@d.TipDependenta.LaEticheta()</span></span>
                     @if (poateEdita)
                     {
                         <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeDependenta(d.Id)">Șterge</button>
@@ -149,7 +151,7 @@ else
             @foreach (var d in dependenteSuccesoare)
             {
                 <li class="list-group-item d-flex justify-content-between align-items-center">
-                    <span>@d.SuccesorTitlu <span class="badge bg-light text-dark">@d.TipDependenta</span></span>
+                    <span>@d.SuccesorTitlu <span class="badge bg-light text-dark">@d.TipDependenta.LaEticheta()</span></span>
                     @if (poateEdita)
                     {
                         <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeDependenta(d.Id)">Șterge</button>
@@ -161,7 +163,7 @@ else
 
     @if (poateEdita)
     {
-        <div class="col-lg-7 border rounded p-3">
+        <div class="col-lg-7 lin-card p-3">
             <h6>Adaugă dependență (acest task depinde de...)</h6>
             @if (eroareDependenta is not null)
             {
@@ -183,7 +185,7 @@ else
                     <select class="form-select" @bind="tipDependentaSelectat">
                         @foreach (var t in Enum.GetValues<TipDependentaTask>())
                         {
-                            <option value="@t">@t</option>
+                            <option value="@t">@t.LaEticheta()</option>
                         }
                     </select>
                 </div>
@@ -193,6 +195,63 @@ else
                 </div>
                 <div class="col-auto">
                     <button class="btn btn-secondary" @onclick="AdaugaDependenta">Adaugă</button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <hr class="my-4" />
+    <h4>Resurse alocate</h4>
+
+    @if (!resurseAlocate.Any())
+    {
+        <p class="text-muted">Nicio resursă alocată încă.</p>
+    }
+    else
+    {
+        <ul class="list-group mb-2 col-lg-7">
+            @foreach (var a in resurseAlocate)
+            {
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>@a.ResursaNume — @a.CantitateAlocata @a.UnitateMasura</span>
+                    <span class="d-flex align-items-center gap-2">
+                        <span class="badge bg-light text-dark">@a.CostEstimat.ToString("N2") RON</span>
+                        @if (poateEdita)
+                        {
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeAlocare(a.Id)">Șterge</button>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+        <p class="col-lg-7 text-end fw-semibold">Total estimat: @resurseAlocate.Sum(a => a.CostEstimat).ToString("N2") RON</p>
+    }
+
+    @if (poateEdita)
+    {
+        <div class="col-lg-7 lin-card p-3">
+            <h6>Alocă resursă</h6>
+            @if (eroareAlocare is not null)
+            {
+                <div class="alert alert-warning py-2">@eroareAlocare</div>
+            }
+            <div class="row g-2 align-items-end">
+                <div class="col">
+                    <label class="form-label">Resursă</label>
+                    <select class="form-select" @bind="resursaSelectataText">
+                        <option value="">— alege —</option>
+                        @foreach (var r in resurseDisponibile)
+                        {
+                            <option value="@r.Id">@r.Nume (@r.CostPerUnitate.ToString("N2") RON/@r.UnitateMasura)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col">
+                    <label class="form-label">Cantitate</label>
+                    <input type="number" step="0.5" class="form-control" @bind="cantitateAlocata" />
+                </div>
+                <div class="col-auto">
+                    <button class="btn btn-secondary" @onclick="AdaugaAlocare">Alocă</button>
                 </div>
             </div>
         </div>
@@ -226,6 +285,12 @@ else
     private TipDependentaTask tipDependentaSelectat = TipDependentaTask.FinishToStart;
     private int intarziereZile;
     private string? eroareDependenta;
+
+    private List<TaskResursaDto> resurseAlocate = new();
+    private List<ResursaDto> resurseDisponibile = new();
+    private string resursaSelectataText = "";
+    private decimal cantitateAlocata = 1;
+    private string? eroareAlocare;
 
     protected override async Task OnInitializedAsync()
     {
@@ -274,7 +339,17 @@ else
 
         await IncarcaDependenteAsync();
 
+        resurseDisponibile = (await ResursaService.GetResurseTenantCurentAsync())
+            .Where(r => r.EsteActiva)
+            .ToList();
+        await IncarcaAlocariAsync();
+
         seIncarca = false;
+    }
+
+    private async Task IncarcaAlocariAsync()
+    {
+        resurseAlocate = await ResursaService.GetAlocariAsync(TaskId);
     }
 
     private async Task IncarcaDependenteAsync()
@@ -321,5 +396,31 @@ else
     {
         await TaskItemService.RemoveDependencyAsync(dependencyId);
         await IncarcaDependenteAsync();
+    }
+
+    private async Task AdaugaAlocare()
+    {
+        eroareAlocare = null;
+
+        if (!Guid.TryParse(resursaSelectataText, out var resursaId))
+        {
+            eroareAlocare = "Alege o resursă.";
+            return;
+        }
+
+        eroareAlocare = await ResursaService.AlocaResursaAsync(TaskId, resursaId, cantitateAlocata);
+
+        if (eroareAlocare is null)
+        {
+            resursaSelectataText = "";
+            cantitateAlocata = 1;
+            await IncarcaAlocariAsync();
+        }
+    }
+
+    private async Task StergeAlocare(Guid alocareId)
+    {
+        await ResursaService.RemoveAlocareAsync(alocareId);
+        await IncarcaAlocariAsync();
     }
 }

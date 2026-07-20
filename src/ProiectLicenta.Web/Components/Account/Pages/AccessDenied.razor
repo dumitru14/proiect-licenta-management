@@ -1,0 +1,12 @@
+@page "/Account/AccessDenied"
+@attribute [AllowAnonymous]
+
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Acces interzis</PageTitle>
+
+<div class="alert alert-danger">
+    <h1 class="h4">Acces interzis</h1>
+    <p class="mb-3">Nu ai drepturile necesare pentru a accesa această pagină.</p>
+    <a class="btn btn-outline-danger" href="/">Înapoi la Dashboard</a>
+</div>

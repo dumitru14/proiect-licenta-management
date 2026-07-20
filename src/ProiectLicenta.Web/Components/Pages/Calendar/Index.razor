@@ -1,0 +1,172 @@
+@page "/calendar"
+@rendermode InteractiveServer
+
+@using ProiectLicenta.Application.Calendar
+
+@inject IEvenimentCalendarService EvenimentCalendarService
+
+<PageTitle>Calendar</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Calendar</h1>
+    <a class="btn btn-primary" href="calendar/nou">+ Eveniment nou</a>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <button class="btn btn-outline-secondary btn-sm" @onclick="LunaPrecedenta">&laquo; Luna precedentă</button>
+    <h4 class="mb-0">@DataRoHelper.LunaAn(lunaCurenta)</h4>
+    <button class="btn btn-outline-secondary btn-sm" @onclick="LunaUrmatoare">Luna următoare &raquo;</button>
+</div>
+
+<div class="calendar-legend mb-3">
+    <span class="calendar-legend-item"><span class="calendar-swatch bg-primary"></span> Ședință</span>
+    <span class="calendar-legend-item"><span class="calendar-swatch bg-warning"></span> Termen</span>
+    <span class="calendar-legend-item"><span class="calendar-swatch bg-success"></span> Milestone</span>
+    <span class="calendar-legend-item"><span class="calendar-swatch bg-secondary"></span> Altele</span>
+</div>
+
+<table class="table table-bordered calendar-grid">
+    <thead>
+        <tr>
+            <th>Luni</th>
+            <th>Marți</th>
+            <th>Miercuri</th>
+            <th>Joi</th>
+            <th>Vineri</th>
+            <th>Sâmbătă</th>
+            <th>Duminică</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var saptamana in saptamani)
+        {
+            <tr>
+                @foreach (var zi in saptamana)
+                {
+                    <td class="calendar-cell">
+                        @if (zi is not null)
+                        {
+                            <div class="calendar-day-number">@zi.Value.Day</div>
+                            @foreach (var ev in EvenimenteDinZi(zi.Value))
+                            {
+                                <div class="calendar-event-pill @TipCssClass(ev.TipEveniment)" title="@ev.Titlu">@ev.Titlu</div>
+                            }
+                        }
+                    </td>
+                }
+            </tr>
+        }
+    </tbody>
+</table>
+
+<h4 class="mt-4">Evenimente din @DataRoHelper.LunaAn(lunaCurenta)</h4>
+
+@if (evenimente.Count == 0)
+{
+    <p class="text-muted">Niciun eveniment în această lună.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Titlu</th>
+                    <th>Tip</th>
+                    <th>Interval</th>
+                    <th>Proiect</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ev in evenimente.OrderBy(e => e.DataInceput))
+                {
+                    <tr>
+                        <td>@ev.Titlu</td>
+                        <td>@ev.TipEveniment.LaEticheta()</td>
+                        <td>
+                            @if (ev.EsteToataZiua)
+                            {
+                                @(ev.DataSfarsit.Date != ev.DataInceput.Date
+                                    ? $"{ev.DataInceput:dd.MM.yyyy} - {ev.DataSfarsit:dd.MM.yyyy}"
+                                    : ev.DataInceput.ToString("dd.MM.yyyy"))
+                            }
+                            else
+                            {
+                                @($"{ev.DataInceput:dd.MM.yyyy HH:mm} - {ev.DataSfarsit:dd.MM.yyyy HH:mm}")
+                            }
+                        </td>
+                        <td>@(ev.ProiectNume ?? "—")</td>
+                        <td class="text-end"><a href="calendar/@ev.Id/editeaza" class="btn btn-sm btn-outline-secondary">Editează</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private DateTime lunaCurenta = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private List<EvenimentCalendarDto> evenimente = new();
+    private List<List<DateTime?>> saptamani = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await IncarcaAsync();
+    }
+
+    private async Task IncarcaAsync()
+    {
+        var sfarsitLuna = lunaCurenta.AddMonths(1).AddDays(-1);
+        evenimente = await EvenimentCalendarService.GetEvenimenteAsync(lunaCurenta, sfarsitLuna);
+        ConstruiesteGrid();
+    }
+
+    // Grid cu convenție românească: săptămâna începe Luni. DayOfWeek.Sunday == 0, de-asta
+    // scădem 1 și tratăm Duminica separat, ca să cadă pe ultima coloană, nu pe prima.
+    private void ConstruiesteGrid()
+    {
+        var primaZiSaptamana = lunaCurenta.DayOfWeek == DayOfWeek.Sunday ? 6 : (int)lunaCurenta.DayOfWeek - 1;
+        var inceputGrid = lunaCurenta.AddDays(-primaZiSaptamana);
+
+        var ultimaZiLuna = lunaCurenta.AddMonths(1).AddDays(-1);
+        var ultimaZiSaptamana = ultimaZiLuna.DayOfWeek == DayOfWeek.Sunday ? 6 : (int)ultimaZiLuna.DayOfWeek - 1;
+        var sfarsitGrid = ultimaZiLuna.AddDays(6 - ultimaZiSaptamana);
+
+        saptamani = new List<List<DateTime?>>();
+        var zi = inceputGrid;
+        while (zi <= sfarsitGrid)
+        {
+            var saptamana = new List<DateTime?>();
+            for (var i = 0; i < 7; i++)
+            {
+                saptamana.Add(zi.Month == lunaCurenta.Month ? zi : null);
+                zi = zi.AddDays(1);
+            }
+            saptamani.Add(saptamana);
+        }
+    }
+
+    private List<EvenimentCalendarDto> EvenimenteDinZi(DateTime zi)
+        => evenimente.Where(e => e.DataInceput.Date <= zi.Date && e.DataSfarsit.Date >= zi.Date).ToList();
+
+    private async Task LunaPrecedenta()
+    {
+        lunaCurenta = lunaCurenta.AddMonths(-1);
+        await IncarcaAsync();
+    }
+
+    private async Task LunaUrmatoare()
+    {
+        lunaCurenta = lunaCurenta.AddMonths(1);
+        await IncarcaAsync();
+    }
+
+    private static string TipCssClass(Domain.Enums.TipEvenimentCalendar tip) => tip switch
+    {
+        Domain.Enums.TipEvenimentCalendar.Sedinta => "bg-primary",
+        Domain.Enums.TipEvenimentCalendar.Termen => "bg-warning",
+        Domain.Enums.TipEvenimentCalendar.Milestone => "bg-success",
+        _ => "bg-secondary"
+    };
+}

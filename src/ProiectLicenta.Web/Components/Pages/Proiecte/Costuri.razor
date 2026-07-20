@@ -1,0 +1,222 @@
+@page "/proiecte/{ProiectId:guid}/costuri"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Costuri
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Application.Taskuri
+@using ProiectLicenta.Domain.Enums
+
+@inject IProiectService ProiectService
+@inject ICheltuialaService CheltuialaService
+@inject ITaskItemService TaskItemService
+@inject IAuthorizationService AuthorizationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Costuri - @(proiect?.Nume ?? "Proiect")</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (proiect is null)
+{
+    <div class="alert alert-danger">Nu ai acces la acest proiect (sau nu există).</div>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <h1>@proiect.Nume</h1>
+            <p class="text-muted mb-0">Costuri</p>
+        </div>
+        <a class="btn btn-outline-secondary" href="proiecte/@ProiectId">&larr; Înapoi la proiect</a>
+    </div>
+
+    <div class="row mb-4 g-3">
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover p-3 h-100">
+                <div class="text-muted small">Buget planificat</div>
+                <div class="fs-4">@sumar.BugetPlanificat.ToString("N2") RON</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover p-3 h-100">
+                <div class="text-muted small">Cheltuit efectiv</div>
+                <div class="fs-4">@sumar.TotalCheltuit.ToString("N2") RON</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover p-3 h-100">
+                <div class="text-muted small">Estimat resurse alocate</div>
+                <div class="fs-4">@sumar.TotalEstimatResurse.ToString("N2") RON</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="lin-card lin-card-hover p-3 h-100">
+                <div class="text-muted small">Rest disponibil</div>
+                <div class="fs-4 @(sumar.RestDisponibil < 0 ? "text-danger" : "")">@sumar.RestDisponibil.ToString("N2") RON</div>
+            </div>
+        </div>
+    </div>
+
+    <h4>Cheltuieli înregistrate</h4>
+
+    @if (cheltuieli.Count == 0)
+    {
+        <p class="text-muted">Nicio cheltuială înregistrată încă.</p>
+    }
+    else
+    {
+        <div class="table-responsive mb-3">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Descriere</th>
+                        <th>Categorie</th>
+                        <th>Data</th>
+                        <th>Task</th>
+                        <th class="text-end">Sumă</th>
+                        @if (poateEdita)
+                        {
+                            <th></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in cheltuieli)
+                    {
+                        <tr>
+                            <td>@c.Descriere</td>
+                            <td>@c.Categorie.LaEticheta()</td>
+                            <td>@c.DataCheltuiala.ToString("dd.MM.yyyy")</td>
+                            <td>@(c.TaskItemTitlu ?? "—")</td>
+                            <td class="text-end">@c.Suma.ToString("N2") RON</td>
+                            @if (poateEdita)
+                            {
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeCheltuiala(c.Id)">Șterge</button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (poateEdita)
+    {
+        <div class="col-lg-8 lin-card p-3">
+            <h6>Adaugă cheltuială</h6>
+            <EditForm Model="model" OnValidSubmit="Salveaza" FormName="creare-cheltuiala">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="mb-3">
+                    <label class="form-label">Descriere</label>
+                    <InputText @bind-Value="model.Descriere" class="form-control" />
+                    <ValidationMessage For="() => model.Descriere" class="text-danger" />
+                </div>
+
+                <div class="row">
+                    <div class="col mb-3">
+                        <label class="form-label">Sumă (RON)</label>
+                        <InputNumber @bind-Value="model.Suma" class="form-control" />
+                        <ValidationMessage For="() => model.Suma" class="text-danger" />
+                    </div>
+                    <div class="col mb-3">
+                        <label class="form-label">Data</label>
+                        <InputDate @bind-Value="model.DataCheltuiala" class="form-control" />
+                    </div>
+                    <div class="col mb-3">
+                        <label class="form-label">Categorie</label>
+                        <InputSelect @bind-Value="model.Categorie" class="form-select">
+                            @foreach (var cat in Enum.GetValues<CategorieCheltuiala>())
+                            {
+                                <option value="@cat">@cat.LaEticheta()</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col mb-3">
+                        <label class="form-label">Task (opțional)</label>
+                        <InputSelect @bind-Value="taskIdText" class="form-select">
+                            <option value="">— fără —</option>
+                            @foreach (var t in taskuri)
+                            {
+                                <option value="@t.Id">@t.Titlu</option>
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Adaugă cheltuială</button>
+            </EditForm>
+        </div>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid ProiectId { get; set; }
+
+    private bool seIncarca = true;
+    private bool poateEdita;
+    private ProiectDto? proiect;
+    private CosturiSumarDto sumar = new();
+    private List<CheltuialaDto> cheltuieli = new();
+    private List<TaskItemDto> taskuri = new();
+    private readonly CheltuialaFormDto model = new();
+
+    private string taskIdText
+    {
+        get => model.TaskItemId?.ToString() ?? "";
+        set => model.TaskItemId = Guid.TryParse(value, out var g) ? g : null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await IncarcaAsync();
+    }
+
+    private async Task IncarcaAsync()
+    {
+        seIncarca = true;
+
+        proiect = await ProiectService.GetByIdAsync(ProiectId);
+        if (proiect is not null)
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var rezultatEditare = await AuthorizationService.AuthorizeAsync(
+                authState.User, ProiectId, PoliticiAutorizare.ProiectContributor);
+            poateEdita = rezultatEditare.Succeeded;
+
+            cheltuieli = await CheltuialaService.GetCheltuieliByProiectAsync(ProiectId);
+            sumar = await CheltuialaService.GetSumarCosturiAsync(ProiectId);
+            taskuri = await TaskItemService.GetTaskuriByProiectAsync(ProiectId);
+        }
+
+        seIncarca = false;
+    }
+
+    private async Task Salveaza()
+    {
+        await CheltuialaService.CreateAsync(ProiectId, model);
+
+        model.Descriere = string.Empty;
+        model.Suma = 0;
+        model.TaskItemId = null;
+
+        cheltuieli = await CheltuialaService.GetCheltuieliByProiectAsync(ProiectId);
+        sumar = await CheltuialaService.GetSumarCosturiAsync(ProiectId);
+    }
+
+    private async Task StergeCheltuiala(Guid cheltuialaId)
+    {
+        await CheltuialaService.DeleteAsync(cheltuialaId);
+        cheltuieli = await CheltuialaService.GetCheltuieliByProiectAsync(ProiectId);
+        sumar = await CheltuialaService.GetSumarCosturiAsync(ProiectId);
+    }
+}

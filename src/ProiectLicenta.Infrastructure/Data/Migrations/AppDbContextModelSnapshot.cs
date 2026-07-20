@@ -213,7 +213,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("UtilizatorId");
 
-                    b.ToTable("Alerte", (string)null);
+                    b.ToTable("Alerte");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.ApplicationUser", b =>
@@ -357,7 +357,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("UtilizatorId");
 
-                    b.ToTable("JurnaleAudit", (string)null);
+                    b.ToTable("JurnaleAudit");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.CheltuialaProiect", b =>
@@ -416,7 +416,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("TaskItemId");
 
-                    b.ToTable("CheltuieliProiect", (string)null);
+                    b.ToTable("CheltuieliProiect");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.EvenimentCalendar", b =>
@@ -475,7 +475,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("ProiectId");
 
-                    b.ToTable("EvenimenteCalendar", (string)null);
+                    b.ToTable("EvenimenteCalendar");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.Invitation", b =>
@@ -504,10 +504,26 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Nume")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Prenume")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("ProiectId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("RolGlobal")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("RolProiect")
+                        .HasColumnType("int");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -530,12 +546,14 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProiectId");
+
                     b.HasIndex("TenantId");
 
                     b.HasIndex("Token")
                         .IsUnique();
 
-                    b.ToTable("Invitatii", (string)null);
+                    b.ToTable("Invitatii");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.Proiect", b =>
@@ -598,7 +616,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("Proiecte", (string)null);
+                    b.ToTable("Proiecte");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.Resursa", b =>
@@ -657,7 +675,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("UtilizatorId");
 
-                    b.ToTable("Resurse", (string)null);
+                    b.ToTable("Resurse");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.RolProiect", b =>
@@ -705,7 +723,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.HasIndex("ProiectId", "UtilizatorId")
                         .IsUnique();
 
-                    b.ToTable("RoluriProiect", (string)null);
+                    b.ToTable("RoluriProiect");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.Tag", b =>
@@ -752,7 +770,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "Nume")
                         .IsUnique();
 
-                    b.ToTable("Etichete", (string)null);
+                    b.ToTable("Etichete");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskAttachment", b =>
@@ -814,7 +832,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("TaskItemId");
 
-                    b.ToTable("AtasamenteTaskuri", (string)null);
+                    b.ToTable("AtasamenteTaskuri");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskComment", b =>
@@ -863,7 +881,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("UtilizatorId");
 
-                    b.ToTable("ComentariiTaskuri", (string)null);
+                    b.ToTable("ComentariiTaskuri");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskDependency", b =>
@@ -914,7 +932,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.HasIndex("PredecesorTaskId", "SuccesorTaskId")
                         .IsUnique();
 
-                    b.ToTable("DependenteTaskuri", (string)null);
+                    b.ToTable("DependenteTaskuri");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskItem", b =>
@@ -996,7 +1014,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("ProiectId");
 
-                    b.ToTable("Taskuri", (string)null);
+                    b.ToTable("Taskuri");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskResursa", b =>
@@ -1049,7 +1067,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.HasIndex("TaskItemId", "ResursaId")
                         .IsUnique();
 
-                    b.ToTable("TaskResurse", (string)null);
+                    b.ToTable("TaskResurse");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskTag", b =>
@@ -1094,7 +1112,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.HasIndex("TaskItemId", "TagId")
                         .IsUnique();
 
-                    b.ToTable("EtichetaTaskuri", (string)null);
+                    b.ToTable("EtichetaTaskuri");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.Tenant", b =>
@@ -1141,7 +1159,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("Tenanti", (string)null);
+                    b.ToTable("Tenanti");
                 });
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.WorkLog", b =>
@@ -1195,7 +1213,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
                     b.HasIndex("UtilizatorId");
 
-                    b.ToTable("WorkLogs", (string)null);
+                    b.ToTable("WorkLogs");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -1325,11 +1343,18 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.Invitation", b =>
                 {
+                    b.HasOne("ProiectLicenta.Domain.Entities.Proiect", "Proiect")
+                        .WithMany()
+                        .HasForeignKey("ProiectId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ProiectLicenta.Domain.Entities.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Proiect");
 
                     b.Navigation("Tenant");
                 });

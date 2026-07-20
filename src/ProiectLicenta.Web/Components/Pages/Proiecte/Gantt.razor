@@ -1,0 +1,254 @@
+@page "/proiecte/{ProiectId:guid}/gantt"
+@rendermode InteractiveServer
+
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Application.Taskuri
+@using ProiectLicenta.Domain.Enums
+
+@inject IProiectService ProiectService
+@inject ITaskItemService TaskItemService
+
+<PageTitle>Gantt - @(proiect?.Nume ?? "Proiect")</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (proiect is null)
+{
+    <div class="alert alert-danger">Nu ai acces la acest proiect (sau nu există).</div>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <h1>@proiect.Nume</h1>
+            <p class="text-muted mb-0">Diagramă Gantt</p>
+        </div>
+        <a class="btn btn-outline-secondary" href="proiecte/@ProiectId">&larr; Înapoi la proiect</a>
+    </div>
+
+    @if (taskuri is null || taskuri.Count == 0)
+    {
+        <p class="text-muted">Niciun task încă — diagrama Gantt apare după ce adaugi taskuri cu date de început și de scadență.</p>
+    }
+    else
+    {
+        <div class="gantt-legend mb-3">
+            <span class="gantt-legend-item"><span class="gantt-swatch bg-secondary"></span> De făcut</span>
+            <span class="gantt-legend-item"><span class="gantt-swatch bg-primary"></span> În lucru</span>
+            <span class="gantt-legend-item"><span class="gantt-swatch bg-warning"></span> În revizuire</span>
+            <span class="gantt-legend-item"><span class="gantt-swatch bg-success"></span> Finalizat</span>
+            <span class="gantt-legend-item"><span class="gantt-swatch bg-danger"></span> Blocat</span>
+            <span class="gantt-legend-item"><span class="gantt-milestone-swatch"></span> Milestone</span>
+        </div>
+
+        <div class="gantt-wrapper">
+            <div class="gantt-sidebar">
+                <div class="gantt-header-spacer"></div>
+                @foreach (var t in taskuri)
+                {
+                    <div class="gantt-row-label" title="@t.Titlu">@t.Titlu</div>
+                }
+            </div>
+            <div class="gantt-scroll">
+                <div class="gantt-chart" style="width:@(chartWidthPx)px; height:@(chartTotalHeightPx)px;">
+                    <div class="gantt-header" style="width:@(chartWidthPx)px;">
+                        @foreach (var col in coloaneZi)
+                        {
+                            <div class="gantt-header-col @(col.EsteInceputLuna ? "gantt-header-col-luna" : "")"
+                                 style="left:@(col.LeftPx)px; width:@(ZiWidthPx)px;">
+                                @if (col.EsteInceputLuna)
+                                {
+                                    <span class="gantt-header-luna">@col.EticheteLuna</span>
+                                }
+                                <span class="gantt-header-zi">@col.Zi</span>
+                            </div>
+                        }
+                    </div>
+
+                    <svg class="gantt-dependencies" width="@chartWidthPx" height="@rowsHeightPx">
+                        <defs>
+                            <marker id="gantt-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                                <path d="M0,0 L0,6 L6,3 z" class="gantt-arrow-head" />
+                            </marker>
+                        </defs>
+                        @foreach (var linie in liniiDependenta)
+                        {
+                            <path d="@linie.Path" class="gantt-dependency-line" marker-end="url(#gantt-arrow)" />
+                        }
+                    </svg>
+
+                    @foreach (var bara in bareTask)
+                    {
+                        @if (bara.Task.EsteMilestone)
+                        {
+                            <div class="gantt-milestone" style="top:@(bara.TopPx)px; left:@(bara.LeftPx)px;"
+                                 title="@bara.Task.Titlu (milestone)"></div>
+                        }
+                        else
+                        {
+                            <div class="gantt-bar @StatusCssClass(bara.Task.Status)"
+                                 style="top:@(bara.TopPx)px; left:@(bara.LeftPx)px; width:@(bara.WidthPx)px;"
+                                 title="@($"{bara.Task.Titlu} ({bara.Task.ProcentFinalizare}%)")">
+                                <div class="gantt-bar-progress" style="width:@(bara.Task.ProcentFinalizare)%;"></div>
+                                <span class="gantt-bar-label">@bara.Task.ProcentFinalizare%</span>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid ProiectId { get; set; }
+
+    private const int ZiWidthPx = 32;
+    private const int RowHeightPx = 40;
+    private const int HeaderHeightPx = 44;
+
+    private bool seIncarca = true;
+    private ProiectDto? proiect;
+    private List<TaskItemDto>? taskuri;
+    private List<TaskDependencyDto>? dependente;
+
+    private DateTime dataMinima;
+    private int chartWidthPx;
+    private int rowsHeightPx;
+    private int chartTotalHeightPx;
+    private List<ColoanaZi> coloaneZi = new();
+    private List<BaraTask> bareTask = new();
+    private List<LinieDependenta> liniiDependenta = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await IncarcaAsync();
+    }
+
+    private async Task IncarcaAsync()
+    {
+        seIncarca = true;
+
+        proiect = await ProiectService.GetByIdAsync(ProiectId);
+        if (proiect is not null)
+        {
+            taskuri = await TaskItemService.GetTaskuriByProiectAsync(ProiectId);
+            dependente = await TaskItemService.GetDependenteAsync(ProiectId);
+            ConstruiesteDiagrama();
+        }
+
+        seIncarca = false;
+    }
+
+    // Pozițiile barelor sunt calculate o singură dată aici (nu în markup), ca liniile
+    // de dependență din SVG să poată referi exact aceleași coordonate ca barele.
+    private void ConstruiesteDiagrama()
+    {
+        if (taskuri is null || taskuri.Count == 0)
+        {
+            return;
+        }
+
+        dataMinima = taskuri.Min(t => t.DataInceput).Date;
+        var dataMaxima = taskuri.Max(t => t.DataScadenta).Date;
+        var totalZile = Math.Max(1, (dataMaxima - dataMinima).Days + 1);
+
+        coloaneZi = new List<ColoanaZi>();
+        for (var i = 0; i < totalZile; i++)
+        {
+            var zi = dataMinima.AddDays(i);
+            coloaneZi.Add(new ColoanaZi
+            {
+                LeftPx = i * ZiWidthPx,
+                Zi = zi.Day.ToString(),
+                EsteInceputLuna = i == 0 || zi.Day == 1,
+                EticheteLuna = DataRoHelper.LunaScurtaAn(zi)
+            });
+        }
+
+        chartWidthPx = totalZile * ZiWidthPx;
+        rowsHeightPx = taskuri.Count * RowHeightPx;
+        chartTotalHeightPx = HeaderHeightPx + rowsHeightPx;
+
+        var pozitii = new Dictionary<Guid, (int RowIndex, int LeftPx, int WidthPx)>();
+        bareTask = new List<BaraTask>();
+
+        for (var index = 0; index < taskuri.Count; index++)
+        {
+            var t = taskuri[index];
+            var inceputZile = (t.DataInceput.Date - dataMinima).Days;
+            var durataZile = Math.Max(1, (t.DataScadenta.Date - t.DataInceput.Date).Days + 1);
+
+            var leftPx = inceputZile * ZiWidthPx;
+            var widthPx = Math.Max(ZiWidthPx - 4, durataZile * ZiWidthPx - 4);
+
+            bareTask.Add(new BaraTask
+            {
+                Task = t,
+                TopPx = HeaderHeightPx + index * RowHeightPx + 6,
+                LeftPx = leftPx,
+                WidthPx = widthPx
+            });
+
+            pozitii[t.Id] = (index, leftPx, widthPx);
+        }
+
+        liniiDependenta = new List<LinieDependenta>();
+        if (dependente is not null)
+        {
+            foreach (var d in dependente)
+            {
+                if (!pozitii.TryGetValue(d.PredecesorTaskId, out var pred) ||
+                    !pozitii.TryGetValue(d.SuccesorTaskId, out var succ))
+                {
+                    continue;
+                }
+
+                var xStart = pred.LeftPx + pred.WidthPx;
+                var yStart = pred.RowIndex * RowHeightPx + RowHeightPx / 2;
+                var xEnd = succ.LeftPx;
+                var yEnd = succ.RowIndex * RowHeightPx + RowHeightPx / 2;
+                var xMijloc = xStart + 12;
+
+                liniiDependenta.Add(new LinieDependenta
+                {
+                    Path = $"M{xStart},{yStart} L{xMijloc},{yStart} L{xMijloc},{yEnd} L{xEnd},{yEnd}"
+                });
+            }
+        }
+    }
+
+    private static string StatusCssClass(StatusTask status) => status switch
+    {
+        StatusTask.DeFacut => "bg-secondary",
+        StatusTask.InLucru => "bg-primary",
+        StatusTask.InRevizuire => "bg-warning",
+        StatusTask.Finalizat => "bg-success",
+        StatusTask.Blocat => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    private class ColoanaZi
+    {
+        public int LeftPx { get; set; }
+        public string Zi { get; set; } = string.Empty;
+        public bool EsteInceputLuna { get; set; }
+        public string EticheteLuna { get; set; } = string.Empty;
+    }
+
+    private class BaraTask
+    {
+        public TaskItemDto Task { get; set; } = null!;
+        public int TopPx { get; set; }
+        public int LeftPx { get; set; }
+        public int WidthPx { get; set; }
+    }
+
+    private class LinieDependenta
+    {
+        public string Path { get; set; } = string.Empty;
+    }
+}

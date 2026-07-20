@@ -2,9 +2,15 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using ProiectLicenta.Application.Alerte;
 using ProiectLicenta.Application.Authorization;
+using ProiectLicenta.Application.Calendar;
 using ProiectLicenta.Application.Common.Interfaces;
+using ProiectLicenta.Application.Costuri;
+using ProiectLicenta.Application.Dashboard;
+using ProiectLicenta.Application.Invitatii;
 using ProiectLicenta.Application.Proiecte;
+using ProiectLicenta.Application.Resurse;
 using ProiectLicenta.Application.Taskuri;
 using ProiectLicenta.Application.Utilizatori;
 using ProiectLicenta.Domain.Entities;
@@ -62,6 +68,12 @@ builder.Services.AddScoped<IAuthorizationHandler, RolProiectAuthorizationHandler
 builder.Services.AddScoped<IProiectService, ProiectService>();
 builder.Services.AddScoped<ITaskItemService, TaskItemService>();
 builder.Services.AddScoped<IUserDirectoryService, UserDirectoryService>();
+builder.Services.AddScoped<IResursaService, ResursaService>();
+builder.Services.AddScoped<ICheltuialaService, CheltuialaService>();
+builder.Services.AddScoped<IEvenimentCalendarService, EvenimentCalendarService>();
+builder.Services.AddScoped<IAlertaService, AlertaService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IInvitationService, InvitationService>();
 
 builder.Services.AddAuthorizationBuilder()
     // Fallback: orice pagină fără [AllowAnonymous] cere autentificare (aplicația e

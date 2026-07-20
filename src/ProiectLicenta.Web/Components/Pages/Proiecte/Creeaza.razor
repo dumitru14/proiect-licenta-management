@@ -46,7 +46,7 @@
             <InputSelect @bind-Value="model.Prioritate" class="form-select">
                 @foreach (var p in Enum.GetValues<Prioritate>())
                 {
-                    <option value="@p">@p</option>
+                    <option value="@p">@p.LaEticheta()</option>
                 }
             </InputSelect>
         </div>

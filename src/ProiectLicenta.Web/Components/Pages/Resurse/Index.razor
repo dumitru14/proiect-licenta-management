@@ -1,0 +1,77 @@
+@page "/resurse"
+@rendermode InteractiveServer
+
+@using ProiectLicenta.Application.Resurse
+
+@inject IResursaService ResursaService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Resurse</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Resurse</h1>
+    <AuthorizeView Roles="TenantAdmin,ProjectManager">
+        <Authorized>
+            <a class="btn btn-primary" href="resurse/nou">+ Resursă nouă</a>
+        </Authorized>
+    </AuthorizeView>
+</div>
+
+@if (resurse is null)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (resurse.Count == 0)
+{
+    <p class="text-muted">Nicio resursă înregistrată încă.</p>
+}
+else
+{
+    <div class="lin-card fade-in">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Nume</th>
+                        <th>Tip</th>
+                        <th>Cost / unitate</th>
+                        <th>Utilizator asociat</th>
+                        <th>Stare</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in resurse)
+                    {
+                        <tr class="lin-row-hover" style="cursor:pointer" @onclick="() => Deschide(r.Id)">
+                            <td>@r.Nume</td>
+                            <td>@r.Tip.LaEticheta()</td>
+                            <td>@r.CostPerUnitate.ToString("N2") RON / @r.UnitateMasura</td>
+                            <td>@(r.UtilizatorNumeComplet ?? "—")</td>
+                            <td>
+                                @if (r.EsteActiva)
+                                {
+                                    <span class="badge bg-success">Activă</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Inactivă</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ResursaDto>? resurse;
+
+    protected override async Task OnInitializedAsync()
+    {
+        resurse = await ResursaService.GetResurseTenantCurentAsync();
+    }
+
+    private void Deschide(Guid resursaId) => NavigationManager.NavigateTo($"resurse/{resursaId}");
+}
