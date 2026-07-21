@@ -62,3 +62,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+.calendar-event-ora {
+    font-weight: 600;
+    opacity: 0.85;
+    margin-right: 3px;
+}

@@ -29,6 +29,11 @@ public class AppUserClaimsPrincipalFactory
         ((ClaimsIdentity)principal.Identity!).AddClaim(
             new Claim(ClaimTipuri.TenantId, user.TenantId.ToString()));
 
+        var numeComplet = $"{user.Prenume} {user.Nume}".Trim();
+        var numeAfisat = string.IsNullOrWhiteSpace(numeComplet) ? user.Email! : numeComplet;
+        ((ClaimsIdentity)principal.Identity!).AddClaim(
+            new Claim(ClaimTipuri.NumeAfisat, numeAfisat));
+
         return principal;
     }
 }

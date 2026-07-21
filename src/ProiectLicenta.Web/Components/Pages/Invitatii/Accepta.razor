@@ -3,9 +3,15 @@
 
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
 @using ProiectLicenta.Application.Invitatii
+@using ProiectLicenta.Domain.Entities
+@using ProiectLicenta.Web.Components.Account
 
 @inject IInvitationService InvitationService
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject IdentityRedirectManager RedirectManager
 
 <PageTitle>Acceptă invitația</PageTitle>
 
@@ -98,6 +104,20 @@
         if (!succes)
         {
             eroare = mesajEroare;
+            return;
+        }
+
+        // Utilizatorul curent putea fi deja autentificat cu alt cont (ex: un admin care
+        // deschide linkul de invitație pentru altcineva) — fără deconectarea explicită de
+        // aici, cookie-ul vechi rămânea valid și meniul continua să arate contul vechi,
+        // deși un cont nou tocmai fusese creat.
+        await SignInManager.SignOutAsync();
+
+        var userNou = await UserManager.FindByEmailAsync(invitatie!.Email);
+        if (userNou is not null)
+        {
+            await SignInManager.SignInAsync(userNou, isPersistent: false);
+            RedirectManager.RedirectTo("/");
             return;
         }
 

@@ -43,7 +43,7 @@ else
         <div class="col-auto text-muted">Buget: @proiect.BugetPlanificat.ToString("N2") RON</div>
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-2">
+    <div id="taskuri-lista" class="d-flex justify-content-between align-items-center mb-2">
         <h3>Taskuri</h3>
         @if (proiect.RolCurent is RolProiectTip.Owner or RolProiectTip.Contributor)
         {
@@ -82,7 +82,12 @@ else
                                 </td>
                                 <td>@t.Status.LaEticheta()</td>
                                 <td>@t.DataScadenta.ToString("dd.MM.yyyy")</td>
-                                <td>@t.ProcentFinalizare%</td>
+                                <td style="min-width:140px;">
+                                    <div class="task-progress-track" title="@t.ProcentFinalizare%">
+                                        <div class="task-progress-fill @ProgresCssClass(t.ProcentFinalizare)" style="width:@t.ProcentFinalizare%;"></div>
+                                        <span class="task-progress-label">@t.ProcentFinalizare%</span>
+                                    </div>
+                                </td>
                                 <td>@(t.AsignatNumeComplet ?? "—")</td>
                             </tr>
                         }
@@ -292,4 +297,12 @@ else
 
     private void NavigheazaLaTask(Guid taskId)
         => NavigationManager.NavigateTo($"proiecte/{ProiectId}/taskuri/{taskId}");
+
+    private static string ProgresCssClass(int procent) => procent switch
+    {
+        >= 100 => "task-progress-complet",
+        >= 50 => "task-progress-avansat",
+        > 0 => "task-progress-inceput",
+        _ => "task-progress-gol"
+    };
 }

@@ -15,7 +15,7 @@ namespace ProiectLicenta.Infrastructure.Services;
 /// </summary>
 public class AlertaGenerationService : IAlertaGenerationService
 {
-    private const int ZilePragTermenApropiat = 3;
+    private const int ZilePragTermenApropiat = 7;
 
     private readonly AppDbContext _context;
 

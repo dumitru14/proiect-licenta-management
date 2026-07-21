@@ -1,0 +1,62 @@
+.task-progress-track {
+    position: relative;
+    background-color: var(--lin-surface-3);
+    border-radius: var(--lin-radius-sm);
+    height: 18px;
+    overflow: hidden;
+}
+
+.task-progress-fill {
+    height: 100%;
+    border-radius: var(--lin-radius-sm);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.7s var(--lin-ease);
+    background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.15) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0.15) 75%, transparent 75%, transparent);
+    background-size: 1rem 1rem;
+    animation: task-progress-stripes 1.2s linear infinite;
+}
+
+.task-progress-gol {
+    background-color: var(--lin-surface-3);
+    background-image: none;
+    animation: none;
+}
+
+.task-progress-inceput {
+    background-color: var(--lin-danger);
+}
+
+.task-progress-avansat {
+    background-color: var(--lin-warning);
+}
+
+.task-progress-complet {
+    background-color: var(--lin-success);
+    background-image: none;
+    animation: none;
+}
+
+.task-progress-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--lin-ink);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes task-progress-stripes {
+    from {
+        background-position: 1rem 0;
+    }
+    to {
+        background-position: 0 0;
+    }
+}

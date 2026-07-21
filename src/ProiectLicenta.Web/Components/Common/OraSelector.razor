@@ -1,0 +1,38 @@
+@*
+    Selector de oră în format 24h (HH:mm), afișat identic indiferent de limba/regiunea
+    browserului sau a sistemului de operare al utilizatorului. Un <input type="time">
+    nativ e randat de browser folosind formatul lui de-afișare (12h/24h) — acesta nu
+    poate fi forțat din partea aplicației (nici prin atributul "lang", nici prin cultura
+    serverului, vezi DataRoHelper). Aici afișăm noi literalii "00".."23" / "00".."59",
+    deci nu există nicio dependență de vreo cultură.
+*@
+
+<div class="ora-selector">
+    <select class="form-select" value="@Value.Hour" @onchange="OraSchimbata">
+        @for (var h = 0; h < 24; h++)
+        {
+            <option value="@h">@h.ToString("00")</option>
+        }
+    </select>
+    <span class="ora-selector-separator">:</span>
+    <select class="form-select" value="@Value.Minute" @onchange="MinutSchimbat">
+        @for (var m = 0; m < 60; m++)
+        {
+            <option value="@m">@m.ToString("00")</option>
+        }
+    </select>
+</div>
+
+@code {
+    [Parameter]
+    public TimeOnly Value { get; set; }
+
+    [Parameter]
+    public EventCallback<TimeOnly> ValueChanged { get; set; }
+
+    private Task OraSchimbata(ChangeEventArgs e)
+        => ValueChanged.InvokeAsync(new TimeOnly(int.Parse((string)e.Value!), Value.Minute));
+
+    private Task MinutSchimbat(ChangeEventArgs e)
+        => ValueChanged.InvokeAsync(new TimeOnly(Value.Hour, int.Parse((string)e.Value!)));
+}

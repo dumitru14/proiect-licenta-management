@@ -1,0 +1,10 @@
+.ora-selector {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.ora-selector-separator {
+    font-weight: 600;
+    color: var(--lin-ink-subtle);
+}

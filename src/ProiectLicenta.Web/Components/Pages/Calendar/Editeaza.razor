@@ -64,6 +64,23 @@ else
                     }
                 </InputSelect>
             </div>
+        </div>
+
+        @if (model.TipEveniment == TipEvenimentCalendar.Sedinta && !model.EsteToataZiua)
+        {
+            <div class="row">
+                <div class="col mb-3">
+                    <label class="form-label">Ora început</label>
+                    <OraSelector @bind-Value="oraInceput" />
+                </div>
+                <div class="col mb-3">
+                    <label class="form-label">Ora sfârșit</label>
+                    <OraSelector @bind-Value="oraSfarsit" />
+                </div>
+            </div>
+        }
+
+        <div class="row">
             <div class="col mb-3">
                 <label class="form-label">Proiect (opțional)</label>
                 <InputSelect @bind-Value="proiectIdText" class="form-select">
@@ -90,6 +107,8 @@ else
     private EvenimentCalendarDto? eveniment;
     private readonly EvenimentCalendarFormDto model = new();
     private List<ProiectListItemDto> proiecte = new();
+    private TimeOnly oraInceput = new(9, 0);
+    private TimeOnly oraSfarsit = new(10, 0);
 
     private string proiectIdText
     {
@@ -110,6 +129,12 @@ else
             model.TipEveniment = eveniment.TipEveniment;
             model.ProiectId = eveniment.ProiectId;
 
+            if (!eveniment.EsteToataZiua)
+            {
+                oraInceput = TimeOnly.FromDateTime(eveniment.DataInceput);
+                oraSfarsit = TimeOnly.FromDateTime(eveniment.DataSfarsit);
+            }
+
             proiecte = await ProiectService.GetProiecteAccesibileAsync();
         }
 
@@ -118,6 +143,12 @@ else
 
     private async Task Salveaza()
     {
+        if (model.TipEveniment == TipEvenimentCalendar.Sedinta && !model.EsteToataZiua)
+        {
+            model.DataInceput = model.DataInceput.Date + oraInceput.ToTimeSpan();
+            model.DataSfarsit = model.DataSfarsit.Date + oraSfarsit.ToTimeSpan();
+        }
+
         await EvenimentCalendarService.UpdateAsync(EvenimentId, model);
         NavigationManager.NavigateTo("calendar");
     }
