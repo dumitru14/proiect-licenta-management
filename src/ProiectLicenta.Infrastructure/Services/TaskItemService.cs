@@ -18,6 +18,20 @@ public class TaskItemService : ITaskItemService
         _currentUserContext = currentUserContext;
     }
 
+    /// <summary>
+    /// Procentul implicit asociat unui status — % Finalizare urmărește automat statusul,
+    /// nu mai e un câmp liber. Blocat nu are un procent implicit (un task se poate bloca
+    /// la orice stadiu de progres), deci păstrează valoarea anterioară.
+    /// </summary>
+    private static int? ProcentImplicitPentruStatus(StatusTask status) => status switch
+    {
+        StatusTask.DeFacut => 0,
+        StatusTask.InLucru => 50,
+        StatusTask.InRevizuire => 80,
+        StatusTask.Finalizat => 100,
+        _ => null
+    };
+
     public async Task<List<TaskItemDto>> GetTaskuriByProiectAsync(Guid proiectId)
     {
         await _currentUserContext.AsigureazaInitializareAsync();
@@ -112,16 +126,16 @@ public class TaskItemService : ITaskItemService
         task.DataScadenta = dto.DataScadenta;
         task.Status = dto.Status;
         task.Prioritate = dto.Prioritate;
-        task.ProcentFinalizare = dto.ProcentFinalizare;
+        task.ProcentFinalizare = ProcentImplicitPentruStatus(dto.Status) ?? dto.ProcentFinalizare;
         task.EsteMilestone = dto.EsteMilestone;
         task.OreEstimate = dto.OreEstimate;
         task.AsignatUtilizatorId = dto.AsignatUtilizatorId;
         task.UpdatedAt = DateTime.UtcNow;
         task.ModifiedBy = modificatDe;
 
-        if (task.Status == StatusTask.Finalizat && task.DataFinalizareReala is null)
+        if (task.Status == StatusTask.Finalizat)
         {
-            task.DataFinalizareReala = DateTime.UtcNow;
+            task.DataFinalizareReala ??= DateTime.UtcNow;
         }
 
         await _context.SaveChangesAsync();
@@ -168,9 +182,15 @@ public class TaskItemService : ITaskItemService
         task.UpdatedAt = DateTime.UtcNow;
         task.ModifiedBy = modificatDe;
 
-        if (task.Status == StatusTask.Finalizat && task.DataFinalizareReala is null)
+        var procentImplicit = ProcentImplicitPentruStatus(statusNou);
+        if (procentImplicit is not null)
         {
-            task.DataFinalizareReala = DateTime.UtcNow;
+            task.ProcentFinalizare = procentImplicit.Value;
+        }
+
+        if (task.Status == StatusTask.Finalizat)
+        {
+            task.DataFinalizareReala ??= DateTime.UtcNow;
         }
 
         await _context.SaveChangesAsync();

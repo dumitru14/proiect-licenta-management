@@ -67,7 +67,7 @@ else
             <div class="row">
                 <div class="col mb-3">
                     <label class="form-label">Status</label>
-                    <InputSelect @bind-Value="model.Status" class="form-select">
+                    <InputSelect @bind-Value="model.Status" @bind-Value:after="ActualizeazaProcentDupaStatus" class="form-select">
                         @foreach (var s in Enum.GetValues<StatusTask>())
                         {
                             <option value="@s">@s.LaEticheta()</option>
@@ -85,7 +85,11 @@ else
                 </div>
                 <div class="col mb-3">
                     <label class="form-label">% Finalizare</label>
-                    <InputNumber @bind-Value="model.ProcentFinalizare" class="form-control" />
+                    <InputNumber @bind-Value="model.ProcentFinalizare" class="form-control" disabled="@(model.Status != StatusTask.Blocat)" />
+                    @if (model.Status != StatusTask.Blocat)
+                    {
+                        <div class="form-text">Urmărește automat statusul — editabil doar când taskul e Blocat.</div>
+                    }
                 </div>
             </div>
 
@@ -493,6 +497,20 @@ else
     {
         await TaskItemService.UpdateAsync(TaskId, model);
         NavigationManager.NavigateTo($"proiecte/{ProiectId}/taskuri/{TaskId}");
+    }
+
+    // Doar preview în UI — sursa de adevăr e ProcentImplicitPentruStatus din
+    // TaskItemService.UpdateAsync, aplicată efectiv la salvare.
+    private void ActualizeazaProcentDupaStatus()
+    {
+        model.ProcentFinalizare = model.Status switch
+        {
+            StatusTask.DeFacut => 0,
+            StatusTask.InLucru => 50,
+            StatusTask.InRevizuire => 80,
+            StatusTask.Finalizat => 100,
+            _ => model.ProcentFinalizare
+        };
     }
 
     private async Task StergeTask()
