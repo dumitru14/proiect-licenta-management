@@ -139,7 +139,7 @@ else
                                     }
                                     @t.Titlu
                                 </td>
-                                <td>@t.Status.LaEticheta()</td>
+                                <td><span class="badge @ClasaStatus(t.Status)">@t.Status.LaEticheta()</span></td>
                                 <td>@t.Prioritate.LaEticheta()</td>
                                 <td>@t.DataScadenta.ToString("dd.MM.yyyy")</td>
                                 <td style="min-width:140px;">
@@ -484,5 +484,16 @@ else
         >= 50 => "task-progress-avansat",
         > 0 => "task-progress-inceput",
         _ => "task-progress-gol"
+    };
+
+    // Aceeași convenție de culori ca pe bara Gantt (Gantt.razor.css: gantt-status-*).
+    private static string ClasaStatus(StatusTask s) => s switch
+    {
+        StatusTask.DeFacut => "bg-secondary",
+        StatusTask.InLucru => "bg-primary",
+        StatusTask.InRevizuire => "bg-warning text-dark",
+        StatusTask.Finalizat => "bg-success",
+        StatusTask.Blocat => "bg-danger",
+        _ => "bg-secondary"
     };
 }

@@ -66,7 +66,11 @@
       "Bash(powershell -NoProfile -Command \"Stop-Process -Id 1680 -Force\")",
       "Bash(powershell -NoProfile -Command \"Stop-Process -Id 28448 -Force\")",
       "Bash(powershell -NoProfile -Command \"Stop-Process -Id 28864 -Force\")",
-      "PowerShell(Get-ChildItem \"C:\\\\Users\\\\Dumitru\\\\Desktop\" -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt \\(Get-Date\\).AddSeconds\\(-30\\) } | Select-Object Name,Length,LastWriteTime)"
+      "PowerShell(Get-ChildItem \"C:\\\\Users\\\\Dumitru\\\\Desktop\" -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt \\(Get-Date\\).AddSeconds\\(-30\\) } | Select-Object Name,Length,LastWriteTime)",
+      "Bash(powershell -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { \\\\$_.Name -eq 'dotnet.exe' -and \\\\$_.CommandLine -like '*ProiectLicenta*' } | Select-Object ProcessId, CommandLine | Format-List\")",
+      "Bash(powershell -NoProfile -Command \"Get-Process dotnet -ErrorAction SilentlyContinue | Select-Object Id,StartTime,Path\")",
+      "Bash(powershell -NoProfile -Command \"Get-NetTCPConnection -LocalPort 5054 -ErrorAction SilentlyContinue\")",
+      "Bash(tee \"C:\\\\Users\\\\Dumitru\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Dumitru-Desktop-licenta-toamna\\\\99aefbec-e7ff-483a-8aab-c7169116f830\\\\scratchpad\\\\web-run.log\")"
     ]
   }
 }
