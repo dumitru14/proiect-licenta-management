@@ -18,6 +18,25 @@
     <button class="btn btn-outline-secondary btn-sm" @onclick="LunaUrmatoare">Luna următoare &raquo;</button>
 </div>
 
+<div class="lin-stat-row mb-3">
+    <div class="lin-stat-chip">
+        <div class="lin-stat-chip-value">@evenimente.Count</div>
+        <div class="lin-stat-chip-label">Evenimente luna asta</div>
+    </div>
+    <div class="lin-stat-chip">
+        <div class="lin-stat-chip-value lin-stat-info">@NumarDupaTip(Domain.Enums.TipEvenimentCalendar.Sedinta)</div>
+        <div class="lin-stat-chip-label">Ședințe</div>
+    </div>
+    <div class="lin-stat-chip">
+        <div class="lin-stat-chip-value lin-stat-warning">@NumarDupaTip(Domain.Enums.TipEvenimentCalendar.Termen)</div>
+        <div class="lin-stat-chip-label">Termene</div>
+    </div>
+    <div class="lin-stat-chip">
+        <div class="lin-stat-chip-value lin-stat-success">@NumarDupaTip(Domain.Enums.TipEvenimentCalendar.Milestone)</div>
+        <div class="lin-stat-chip-label">Milestone-uri</div>
+    </div>
+</div>
+
 <div class="calendar-legend mb-3">
     <span class="calendar-legend-item"><span class="calendar-swatch bg-primary"></span> Ședință</span>
     <span class="calendar-legend-item"><span class="calendar-swatch bg-warning"></span> Termen</span>
@@ -43,7 +62,7 @@
             <tr>
                 @foreach (var zi in saptamana)
                 {
-                    <td class="calendar-cell">
+                    <td class="calendar-cell @(zi?.Date == DateTime.Today ? "calendar-cell-azi" : "")">
                         @if (zi is not null)
                         {
                             <div class="calendar-day-number">@zi.Value.Day</div>
@@ -174,6 +193,8 @@ else
         lunaCurenta = lunaCurenta.AddMonths(1);
         await IncarcaAsync();
     }
+
+    private int NumarDupaTip(Domain.Enums.TipEvenimentCalendar tip) => evenimente.Count(e => e.TipEveniment == tip);
 
     private static string TipCssClass(Domain.Enums.TipEvenimentCalendar tip) => tip switch
     {

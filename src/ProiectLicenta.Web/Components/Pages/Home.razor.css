@@ -4,14 +4,58 @@
 }
 
 .stat-tile {
-    padding: var(--lin-space-lg);
+    padding: var(--lin-space-md);
     height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.stat-tile-top {
+    display: flex;
+    align-items: center;
+    gap: var(--lin-space-xs);
+    margin-bottom: 2px;
+}
+
+.stat-tile-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--lin-radius-sm);
+    flex-shrink: 0;
+}
+
+.stat-tile-icon svg {
+    width: 15px;
+    height: 15px;
+}
+
+.stat-tile-icon-primary {
+    color: var(--lin-primary);
+    background-color: color-mix(in srgb, var(--lin-primary) 16%, transparent);
+}
+
+.stat-tile-icon-info {
+    color: var(--lin-info);
+    background-color: color-mix(in srgb, var(--lin-info) 16%, transparent);
+}
+
+.stat-tile-icon-warning {
+    color: var(--lin-warning);
+    background-color: color-mix(in srgb, var(--lin-warning) 16%, transparent);
+}
+
+.stat-tile-icon-danger {
+    color: var(--lin-danger);
+    background-color: color-mix(in srgb, var(--lin-danger) 16%, transparent);
 }
 
 .stat-tile-label {
     color: var(--lin-ink-subtle);
     font-size: 0.8rem;
-    margin-bottom: 4px;
 }
 
 .stat-tile-value {
@@ -28,6 +72,103 @@
 
 .stat-tile-value-warning {
     color: var(--lin-warning);
+}
+
+.stat-tile-context {
+    font-size: 0.78rem;
+    color: var(--lin-ink-subtle);
+    margin-top: auto;
+    padding-top: 6px;
+}
+
+.stat-tile-context-empty {
+    color: var(--lin-ink-tertiary);
+}
+
+.stat-tile-context-critical {
+    color: var(--lin-danger);
+    font-weight: 600;
+}
+
+.stat-tile-context-ok {
+    color: var(--lin-success);
+}
+
+.stat-tile-sparkline {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--lin-space-xs);
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+.sparkline-svg {
+    width: 64px;
+    height: 28px;
+    flex-shrink: 0;
+    overflow: visible;
+}
+
+.sparkline-line {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.sparkline-area {
+    stroke: none;
+    opacity: 0.3;
+}
+
+.sparkline-success .sparkline-line {
+    stroke: var(--lin-success);
+}
+
+.sparkline-success .sparkline-area {
+    fill: var(--lin-success);
+}
+
+.sparkline-warning .sparkline-line {
+    stroke: var(--lin-warning);
+}
+
+.sparkline-warning .sparkline-area {
+    fill: var(--lin-warning);
+}
+
+.stat-tile-sparkline-label {
+    font-size: 0.7rem;
+    color: var(--lin-ink-tertiary);
+    line-height: 1.2;
+}
+
+.lin-filter-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lin-space-xs);
+}
+
+.lin-filter-tab {
+    border: 1px solid var(--lin-hairline);
+    background-color: var(--lin-surface-1);
+    color: var(--lin-ink-subtle);
+    border-radius: var(--lin-radius-pill);
+    padding: 5px 14px;
+    font-size: 0.82rem;
+    line-height: 1.3;
+    transition: background-color 0.15s var(--lin-ease), border-color 0.15s var(--lin-ease), color 0.15s var(--lin-ease);
+}
+
+.lin-filter-tab:hover {
+    border-color: var(--lin-hairline-strong);
+    color: var(--lin-ink);
+}
+
+.lin-filter-tab.active {
+    background-color: var(--lin-primary);
+    border-color: var(--lin-primary);
+    color: #ffffff;
 }
 
 .section-panel {
@@ -48,6 +189,19 @@
     text-align: center;
 }
 
+.budget-hero-figures {
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--lin-ink);
+    font-variant-numeric: tabular-nums;
+    margin-top: -8px;
+}
+
+.budget-hero-subfigure {
+    font-size: 0.85rem;
+    margin-top: 2px;
+}
+
 .budget-project-link {
     cursor: pointer;
     color: var(--lin-ink);
@@ -61,7 +215,7 @@
 .budget-meter-track {
     background-color: var(--lin-surface-3);
     border-radius: var(--lin-radius-sm);
-    height: 8px;
+    height: var(--lin-bar-height);
     position: relative;
     overflow: hidden;
     margin-top: 6px;
@@ -81,6 +235,22 @@
 
 .budget-meter-fill.budget-over {
     background: linear-gradient(90deg, #b23a39, var(--lin-danger));
+}
+
+.budget-meter-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
 }
 
 .lin-list-group {

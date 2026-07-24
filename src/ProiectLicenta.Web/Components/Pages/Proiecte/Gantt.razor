@@ -41,6 +41,25 @@ else
     }
     else
     {
+        <div class="lin-stat-row mb-3">
+            <div class="lin-stat-chip">
+                <div class="lin-stat-chip-value">@taskuri.Count</div>
+                <div class="lin-stat-chip-label">Total taskuri</div>
+            </div>
+            <div class="lin-stat-chip">
+                <div class="lin-stat-chip-value lin-stat-success">@TaskuriFinalizate</div>
+                <div class="lin-stat-chip-label">Finalizate</div>
+            </div>
+            <div class="lin-stat-chip">
+                <div class="lin-stat-chip-value @(TaskuriIntarziate > 0 ? "lin-stat-danger" : "")">@TaskuriIntarziate</div>
+                <div class="lin-stat-chip-label">Întârziate</div>
+            </div>
+            <div class="lin-stat-chip">
+                <div class="lin-stat-chip-value">@ProgresMediu%</div>
+                <div class="lin-stat-chip-label">Progres mediu</div>
+            </div>
+        </div>
+
         <div class="gantt-legend mb-3">
             <span class="gantt-legend-item"><span class="gantt-swatch bg-secondary"></span> De făcut</span>
             <span class="gantt-legend-item"><span class="gantt-swatch bg-primary"></span> În lucru</span>
@@ -89,6 +108,12 @@ else
     private HashSet<Guid> taskuriInViolare = new();
     private ElementReference containerRef;
     private readonly SemaphoreSlim _blocareActualizare = new(1, 1);
+
+    private int TaskuriFinalizate => taskuri?.Count(t => t.Status == StatusTask.Finalizat) ?? 0;
+
+    private int TaskuriIntarziate => taskuri?.Count(t => t.Status != StatusTask.Finalizat && t.DataScadenta.Date < DateTime.Today) ?? 0;
+
+    private int ProgresMediu => taskuri is { Count: > 0 } ? (int)Math.Round(taskuri.Average(t => t.ProcentFinalizare)) : 0;
 
     protected override async Task OnInitializedAsync()
     {

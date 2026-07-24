@@ -70,7 +70,13 @@
       "Bash(powershell -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { \\\\$_.Name -eq 'dotnet.exe' -and \\\\$_.CommandLine -like '*ProiectLicenta*' } | Select-Object ProcessId, CommandLine | Format-List\")",
       "Bash(powershell -NoProfile -Command \"Get-Process dotnet -ErrorAction SilentlyContinue | Select-Object Id,StartTime,Path\")",
       "Bash(powershell -NoProfile -Command \"Get-NetTCPConnection -LocalPort 5054 -ErrorAction SilentlyContinue\")",
-      "Bash(tee \"C:\\\\Users\\\\Dumitru\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Dumitru-Desktop-licenta-toamna\\\\99aefbec-e7ff-483a-8aab-c7169116f830\\\\scratchpad\\\\web-run.log\")"
+      "Bash(tee \"C:\\\\Users\\\\Dumitru\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Dumitru-Desktop-licenta-toamna\\\\99aefbec-e7ff-483a-8aab-c7169116f830\\\\scratchpad\\\\web-run.log\")",
+      "Read(//c/Users/Dumitru/.claude/plugins/cache/**)",
+      "Read(//c/Users/Dumitru/.claude/plugins/**)",
+      "Read(//c//**)",
+      "Bash(command -v node)",
+      "Bash(powershell -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { \\\\$_.Name -eq 'dotnet.exe' -and \\\\$_.CommandLine -like '*ProiectLicenta.Web*' } | Select-Object ProcessId | Format-Table -HideTableHeaders\" 2>&1)",
+      "Bash(powershell -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { \\\\$_.Name -eq 'dotnet.exe' -and \\\\$_.CommandLine -like '*ProiectLicenta.Web*' } | Select-Object -ExpandProperty ProcessId\" 2>&1)"
     ]
   }
 }

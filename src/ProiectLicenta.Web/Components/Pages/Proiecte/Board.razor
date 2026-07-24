@@ -71,7 +71,10 @@ else
         {
             <div class="kanban-column" @ondragover:preventDefault @ondrop="() => OnDropAsync(status)">
                 <div class="kanban-column-header">
-                    <span>@status.LaEticheta()</span>
+                    <span class="kanban-column-header-title">
+                        <span class="kanban-status-dot @ClasaStatusDot(status)"></span>
+                        @status.LaEticheta()
+                    </span>
                     <span class="kanban-count">@TaskuriDinColoana(status).Count</span>
                 </div>
                 <div class="kanban-column-body">
@@ -94,6 +97,12 @@ else
                                 <span class="kanban-card-due">@t.DataScadenta.ToString("dd.MM.yyyy")</span>
                             </div>
                             <div class="kanban-card-assignee">@(t.AsignatNumeComplet ?? "Neasignat")</div>
+                            <div class="kanban-card-progress">
+                                <div class="kanban-card-progress-track">
+                                    <div class="kanban-card-progress-fill @ClasaProgres(t.ProcentFinalizare)" style="width:@t.ProcentFinalizare%;"></div>
+                                </div>
+                                <span class="kanban-card-progress-text">@t.ProcentFinalizare%</span>
+                            </div>
                         </div>
                     }
                     @if (TaskuriDinColoana(status).Count == 0)
@@ -238,5 +247,24 @@ else
         Prioritate.Ridicata => "bg-warning",
         Prioritate.Critica => "bg-danger",
         _ => "bg-secondary"
+    };
+
+    // Aceeași convenție de culori ca badge-ul de Status din Detalii.razor și barele Gantt.
+    private static string ClasaStatusDot(StatusTask s) => s switch
+    {
+        StatusTask.DeFacut => "kanban-dot-secondary",
+        StatusTask.InLucru => "kanban-dot-primary",
+        StatusTask.InRevizuire => "kanban-dot-warning",
+        StatusTask.Finalizat => "kanban-dot-success",
+        StatusTask.Blocat => "kanban-dot-danger",
+        _ => "kanban-dot-secondary"
+    };
+
+    private static string ClasaProgres(int procent) => procent switch
+    {
+        >= 100 => "kanban-progress-complet",
+        >= 50 => "kanban-progress-avansat",
+        > 0 => "kanban-progress-inceput",
+        _ => "kanban-progress-gol"
     };
 }

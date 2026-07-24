@@ -46,6 +46,16 @@
     overflow: hidden;
 }
 
+.calendar-cell-azi {
+    background-color: color-mix(in srgb, var(--lin-primary) 12%, var(--lin-surface-1));
+    box-shadow: inset 0 0 0 1px var(--lin-primary);
+}
+
+.calendar-cell-azi .calendar-day-number {
+    color: var(--lin-primary-hover);
+    font-weight: 700;
+}
+
 .calendar-day-number {
     font-size: 0.8rem;
     color: var(--lin-ink-subtle);

@@ -1,6 +1,7 @@
 @page "/"
 @rendermode InteractiveServer
 
+@using System.Globalization
 @using ProiectLicenta.Application.Dashboard
 @using ProiectLicenta.Domain.Enums
 
@@ -32,29 +33,76 @@ else
     <div class="row g-3 mb-4 fade-in">
         <div class="col-sm-6 col-lg-3">
             <div class="lin-card lin-card-hover stat-tile">
-                <div class="stat-tile-label">Proiecte active</div>
+                <div class="stat-tile-top">
+                    <span class="stat-tile-icon stat-tile-icon-primary">@IconaProiecte()</span>
+                    <span class="stat-tile-label">Proiecte active</span>
+                </div>
                 <div class="stat-tile-value" id="stat-proiecte-active">0</div>
+                @if (dashboard.ProiecteNoiUltimele30Zile > 0)
+                {
+                    <div class="stat-tile-context">+@dashboard.ProiecteNoiUltimele30Zile în ultimele 30 zile</div>
+                }
+                else
+                {
+                    <div class="stat-tile-context stat-tile-context-empty">Niciun proiect nou în ultimele 30 zile</div>
+                }
             </div>
         </div>
         <div class="col-sm-6 col-lg-3">
             <div class="lin-card lin-card-hover stat-tile">
-                <div class="stat-tile-label">Taskuri deschise</div>
+                <div class="stat-tile-top">
+                    <span class="stat-tile-icon stat-tile-icon-info">@IconaTaskuri()</span>
+                    <span class="stat-tile-label">Taskuri deschise</span>
+                </div>
                 <div class="stat-tile-value" id="stat-taskuri-deschise">0</div>
+                <div class="stat-tile-sparkline" title="Taskuri finalizate pe zi, ultimele 14 zile">
+                    @SparklineSvg(dashboard.TaskuriFinalizatePe14Zile, "sparkline-success")
+                    <span class="stat-tile-sparkline-label">finalizate / zi</span>
+                </div>
             </div>
         </div>
         <div class="col-sm-6 col-lg-3">
             <div class="lin-card lin-card-hover stat-tile">
-                <div class="stat-tile-label">Taskuri întârziate</div>
+                <div class="stat-tile-top">
+                    <span class="stat-tile-icon stat-tile-icon-danger">@IconaAtentie()</span>
+                    <span class="stat-tile-label">Taskuri întârziate</span>
+                </div>
                 <div class="stat-tile-value @(dashboard.TaskuriIntarziate > 0 ? "stat-tile-value-critical" : "")" id="stat-taskuri-intarziate">0</div>
+                @if (dashboard.TaskuriIntarziate > 0)
+                {
+                    <div class="stat-tile-context stat-tile-context-critical">Cel mai vechi: @dashboard.CeaMaiVecheIntarziereZile @(dashboard.CeaMaiVecheIntarziereZile == 1 ? "zi" : "zile")</div>
+                }
+                else
+                {
+                    <div class="stat-tile-context stat-tile-context-ok">Niciun task întârziat</div>
+                }
             </div>
         </div>
         <div class="col-sm-6 col-lg-3">
             <div class="lin-card lin-card-hover stat-tile">
-                <div class="stat-tile-label">Alerte necitite</div>
+                <div class="stat-tile-top">
+                    <span class="stat-tile-icon stat-tile-icon-warning">@IconaAlerte()</span>
+                    <span class="stat-tile-label">Alerte necitite</span>
+                </div>
                 <div class="stat-tile-value @(dashboard.AlerteNecitite > 0 ? "stat-tile-value-warning" : "")" id="stat-alerte-necitite">0</div>
+                <div class="stat-tile-sparkline" title="Alerte generate pe zi, ultimele 14 zile">
+                    @SparklineSvg(dashboard.AlertePe14Zile, "sparkline-warning")
+                    <span class="stat-tile-sparkline-label">generate / zi</span>
+                </div>
             </div>
         </div>
     </div>
+
+    @if (dashboard.BugetPeProiect.Count > 1)
+    {
+        <div class="lin-filter-tabs mb-3 fade-in">
+            <button type="button" class="lin-filter-tab @(filtruProiectId is null ? "active" : "")" @onclick="() => SelecteazaFiltru(null)">Toate proiectele</button>
+            @foreach (var p in dashboard.BugetPeProiect)
+            {
+                <button type="button" class="lin-filter-tab @(filtruProiectId == p.ProiectId ? "active" : "")" @onclick="() => SelecteazaFiltru(p.ProiectId)">@p.ProiectNume</button>
+            }
+        </div>
+    }
 
     <div class="row g-4 mb-4 fade-in">
         <div class="col-lg-6">
@@ -92,6 +140,15 @@ else
                 <h5 class="section-title">Buget utilizat</h5>
                 <p class="lin-muted mb-0">Cheltuit vs. planificat, pe toate proiectele tale.</p>
                 <div id="chart-buget-radial"></div>
+                @if (dashboard.BugetPeProiect.Count > 0)
+                {
+                    <div class="budget-hero-figures">
+                        <strong>@BugetTotalCheltuit.ToString("N0")</strong> / @BugetTotalPlanificat.ToString("N0") RON
+                    </div>
+                    <div class="lin-muted budget-hero-subfigure">
+                        @(BugetTotalRamas >= 0 ? $"{BugetTotalRamas:N0} RON rămași" : $"{Math.Abs(BugetTotalRamas):N0} RON peste buget")
+                    </div>
+                }
             </div>
         </div>
 
@@ -112,13 +169,15 @@ else
                             ? (double)(b.TotalCheltuit / b.BugetPlanificat) * 100
                             : (b.TotalCheltuit > 0 ? 100 : 0);
                         var depaseste = b.TotalCheltuit > b.BugetPlanificat;
-                        <div class="mb-3">
+                        var ascuns = filtruProiectId is not null && filtruProiectId != b.ProiectId;
+                        <div class="mb-3 @(ascuns ? "d-none" : "")">
                             <div class="d-flex justify-content-between">
                                 <span class="budget-project-link" @onclick="() => DeschideProiect(b.ProiectId)">@b.ProiectNume</span>
                                 <span class="lin-muted small">@b.TotalCheltuit.ToString("N0") / @b.BugetPlanificat.ToString("N0") RON</span>
                             </div>
                             <div class="budget-meter-track">
                                 <div class="budget-meter-fill @(depaseste ? "budget-over" : "budget-ok")" id="@($"budget-meter-{idx}")" style="width:@(Math.Min(100, procentUtilizat).ToString(System.Globalization.CultureInfo.InvariantCulture))%;"></div>
+                                <span class="budget-meter-label">@procentUtilizat.ToString("N0")%</span>
                             </div>
                         </div>
                     }
@@ -131,14 +190,14 @@ else
         <div class="col-12">
             <div class="lin-card section-panel">
                 <h5 class="section-title">Taskuri cu termen apropiat / întârziate</h5>
-                @if (dashboard.TaskuriTermenApropiat.Count == 0)
+                @if (TaskuriTermenFiltrate.Count == 0)
                 {
-                    <p class="lin-muted">Niciun task cu termen în următoarele 7 zile.</p>
+                    <p class="lin-muted">@(filtruProiectId is null ? "Niciun task cu termen în următoarele 7 zile." : "Niciun task cu termen apropiat pe acest proiect.")</p>
                 }
                 else
                 {
                     <div class="lin-list-group">
-                        @foreach (var t in dashboard.TaskuriTermenApropiat)
+                        @foreach (var t in TaskuriTermenFiltrate)
                         {
                             <div class="lin-list-item lin-row-hover" @onclick="() => DeschideTask(t.ProiectId, t.TaskId)">
                                 <span>
@@ -166,6 +225,25 @@ else
     private DashboardDto? dashboard;
     private bool graficeInitializate;
     private bool seExportaPdf;
+    private Guid? filtruProiectId;
+
+    // Fără schimbare de backend: BugetPeProiect deja conține fiecare proiect accesibil
+    // userului, cu suma planificată/cheltuită — doar agregăm ce e deja încărcat.
+    private decimal BugetTotalPlanificat => dashboard?.BugetPeProiect.Sum(b => b.BugetPlanificat) ?? 0;
+    private decimal BugetTotalCheltuit => dashboard?.BugetPeProiect.Sum(b => b.TotalCheltuit) ?? 0;
+    private decimal BugetTotalRamas => BugetTotalPlanificat - BugetTotalCheltuit;
+
+    // Filtrare client-side pe tab-ul de proiect selectat — lista de "Buget pe proiect"
+    // e filtrată direct în markup (cu d-none, ca să păstrăm indexul folosit de
+    // animateFill), asta e filtrată prin proprietate fiindcă n-are nicio animație legată
+    // de poziția din listă.
+    private List<TaskTermenDto> TaskuriTermenFiltrate => dashboard is null
+        ? new List<TaskTermenDto>()
+        : filtruProiectId is null
+            ? dashboard.TaskuriTermenApropiat
+            : dashboard.TaskuriTermenApropiat.Where(t => t.ProiectId == filtruProiectId).ToList();
+
+    private void SelecteazaFiltru(Guid? proiectId) => filtruProiectId = proiectId;
 
     protected override async Task OnInitializedAsync()
     {
@@ -258,4 +336,55 @@ else
         StatusTask.Blocat => "#e5484d",
         _ => "#8a8f98"
     };
+
+    // Mini-sparkline randat server-side ca SVG static (fără librărie JS) — un polyline +
+    // o zonă umplută sub el, pe baza unor valori REALE deja agregate în DashboardService
+    // (numărători zilnice din date istorice existente, nu date simulate).
+    private static MarkupString SparklineSvg(List<int> valori, string cssClass)
+    {
+        if (valori is null || valori.Count == 0)
+        {
+            return new MarkupString("");
+        }
+
+        const double width = 100;
+        const double height = 28;
+        const double padY = 3;
+        var max = Math.Max(1, valori.Max());
+        var stepX = valori.Count > 1 ? width / (valori.Count - 1) : 0;
+
+        var puncte = new List<string>();
+        for (var i = 0; i < valori.Count; i++)
+        {
+            var x = i * stepX;
+            var y = height - padY - (valori[i] / (double)max) * (height - 2 * padY);
+            puncte.Add($"{x.ToString("0.##", CultureInfo.InvariantCulture)},{y.ToString("0.##", CultureInfo.InvariantCulture)}");
+        }
+
+        var pointsAttr = string.Join(" ", puncte);
+        var widthText = width.ToString(CultureInfo.InvariantCulture);
+        var heightText = height.ToString(CultureInfo.InvariantCulture);
+        var areaPoints = $"0,{heightText} {pointsAttr} {widthText},{heightText}";
+
+        var svg = $"""
+            <svg viewBox="0 0 {widthText} {heightText}" preserveAspectRatio="none" class="sparkline-svg {cssClass}" aria-hidden="true">
+                <polygon points="{areaPoints}" class="sparkline-area"></polygon>
+                <polyline points="{pointsAttr}" class="sparkline-line"></polyline>
+            </svg>
+            """;
+
+        return new MarkupString(svg);
+    }
+
+    private static MarkupString IconaProiecte() => new(
+        """<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 3.5A1.5 1.5 0 0 1 3 2h3.379a1.5 1.5 0 0 1 1.06.44L8.5 3.5H13A1.5 1.5 0 0 1 14.5 5v7A1.5 1.5 0 0 1 13 13.5H3A1.5 1.5 0 0 1 1.5 12V3.5Z"/></svg>""");
+
+    private static MarkupString IconaTaskuri() => new(
+        """<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2.5A1.5 1.5 0 0 1 3.5 1h6A1.5 1.5 0 0 1 11 2.5v11A1.5 1.5 0 0 1 9.5 15h-6A1.5 1.5 0 0 1 2 13.5v-11Z" opacity="0.25"/><path fill-rule="evenodd" d="M4.5 5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5Zm0 3a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5Zm0 3a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5Z"/></svg>""");
+
+    private static MarkupString IconaAtentie() => new(
+        """<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 1 14h14L8 1.5Zm0 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 5.5Zm0 6.25a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Z"/></svg>""");
+
+    private static MarkupString IconaAlerte() => new(
+        """<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a3 3 0 0 0-3 3v.34C3.42 5.1 2.5 6.62 2.5 8.35V11l-1 1.5V13h13v-.5l-1-1.5V8.35c0-1.73-.92-3.25-2.5-4.01V4a3 3 0 0 0-3-3Zm0 14a1.8 1.8 0 0 0 1.78-1.5H6.22A1.8 1.8 0 0 0 8 15Z"/></svg>""");
 }

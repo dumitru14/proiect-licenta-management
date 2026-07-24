@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 
 @using ProiectLicenta.Application.Resurse
+@using ProiectLicenta.Domain.Enums
 
 @inject IResursaService ResursaService
 @inject NavigationManager NavigationManager
@@ -27,6 +28,29 @@ else if (resurse.Count == 0)
 }
 else
 {
+    <div class="lin-stat-row mb-4">
+        <div class="lin-stat-chip">
+            <div class="lin-stat-chip-value">@resurse.Count</div>
+            <div class="lin-stat-chip-label">Total resurse</div>
+        </div>
+        <div class="lin-stat-chip">
+            <div class="lin-stat-chip-value lin-stat-success">@resurse.Count(r => r.EsteActiva)</div>
+            <div class="lin-stat-chip-label">Active</div>
+        </div>
+        <div class="lin-stat-chip">
+            <div class="lin-stat-chip-value lin-stat-info">@resurse.Count(r => r.Tip == TipResursa.Umana)</div>
+            <div class="lin-stat-chip-label">Umane</div>
+        </div>
+        <div class="lin-stat-chip">
+            <div class="lin-stat-chip-value lin-stat-warning">@resurse.Count(r => r.Tip == TipResursa.Echipament)</div>
+            <div class="lin-stat-chip-label">Echipament</div>
+        </div>
+        <div class="lin-stat-chip">
+            <div class="lin-stat-chip-value">@resurse.Count(r => r.Tip == TipResursa.Material)</div>
+            <div class="lin-stat-chip-label">Material</div>
+        </div>
+    </div>
+
     <div class="lin-card fade-in">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -44,7 +68,7 @@ else
                     {
                         <tr class="lin-row-hover" style="cursor:pointer" @onclick="() => Deschide(r.Id)">
                             <td>@r.Nume</td>
-                            <td>@r.Tip.LaEticheta()</td>
+                            <td><span class="badge @ClasaTip(r.Tip)">@r.Tip.LaEticheta()</span></td>
                             <td>@r.CostPerUnitate.ToString("N2") RON / @r.UnitateMasura</td>
                             <td>@(r.UtilizatorNumeComplet ?? "—")</td>
                             <td>
@@ -74,4 +98,12 @@ else
     }
 
     private void Deschide(Guid resursaId) => NavigationManager.NavigateTo($"resurse/{resursaId}");
+
+    private static string ClasaTip(TipResursa tip) => tip switch
+    {
+        TipResursa.Umana => "bg-info",
+        TipResursa.Echipament => "bg-warning text-dark",
+        TipResursa.Material => "bg-secondary",
+        _ => "bg-secondary"
+    };
 }

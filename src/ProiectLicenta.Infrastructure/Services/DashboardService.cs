@@ -38,12 +38,12 @@ public class DashboardService : IDashboardService
 
         var proiecte = await _context.Proiecte
             .Where(p => proiecteIdAccesibile.Contains(p.Id))
-            .Select(p => new { p.Id, p.Nume, p.Status, p.BugetPlanificat })
+            .Select(p => new { p.Id, p.Nume, p.Status, p.BugetPlanificat, p.CreatedAt })
             .ToListAsync();
 
         var taskuri = await _context.Taskuri
             .Where(t => proiecteIdAccesibile.Contains(t.ProiectId))
-            .Select(t => new { t.Id, t.ProiectId, t.Titlu, t.Status, t.DataScadenta })
+            .Select(t => new { t.Id, t.ProiectId, t.Titlu, t.Status, t.DataScadenta, t.DataFinalizareReala })
             .ToListAsync();
 
         var cheltuieliPeProiect = await _context.CheltuieliProiect
@@ -58,8 +58,47 @@ public class DashboardService : IDashboardService
         var proiectNumeById = proiecte.ToDictionary(p => p.Id, p => p.Nume);
         var cheltuitById = cheltuieliPeProiect.ToDictionary(c => c.ProiectId, c => c.Total);
 
+        // Ferestre de 14 zile pt. mini-sparkline-uri pe Dashboard — grupare pe date REALE
+        // deja înregistrate (DataFinalizareReala / DataDeclansare), nu date simulate.
+        var acum14Zile = azi.AddDays(-13);
+
+        var alerteDinFereastra = await _context.Alerte
+            .Where(a => a.UtilizatorId == userId && a.DataDeclansare.Date >= acum14Zile)
+            .Select(a => a.DataDeclansare.Date)
+            .ToListAsync();
+
+        var taskuriFinalizatePeZi = taskuri
+            .Where(t => t.DataFinalizareReala.HasValue && t.DataFinalizareReala.Value.Date >= acum14Zile)
+            .GroupBy(t => t.DataFinalizareReala!.Value.Date)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        var alertePeZi = alerteDinFereastra
+            .GroupBy(d => d)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        var taskuriFinalizatePe14Zile = new List<int>();
+        var alertePe14ZileLista = new List<int>();
+        for (var zi = acum14Zile; zi <= azi; zi = zi.AddDays(1))
+        {
+            taskuriFinalizatePe14Zile.Add(taskuriFinalizatePeZi.GetValueOrDefault(zi, 0));
+            alertePe14ZileLista.Add(alertePeZi.GetValueOrDefault(zi, 0));
+        }
+
+        var ceaMaiVecheIntarziereZile = taskuri
+            .Where(t => t.Status != StatusTask.Finalizat && t.DataScadenta.Date < azi)
+            .Select(t => (azi - t.DataScadenta.Date).Days)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        var acum30Zile = azi.AddDays(-30);
+        var proiecteNoiUltimele30Zile = proiecte.Count(p => p.CreatedAt.Date >= acum30Zile);
+
         return new DashboardDto
         {
+            TaskuriFinalizatePe14Zile = taskuriFinalizatePe14Zile,
+            AlertePe14Zile = alertePe14ZileLista,
+            CeaMaiVecheIntarziereZile = ceaMaiVecheIntarziereZile,
+            ProiecteNoiUltimele30Zile = proiecteNoiUltimele30Zile,
             ProiecteActive = proiecte.Count(p => p.Status != StatusProiect.Finalizat && p.Status != StatusProiect.Anulat),
             TaskuriDeschise = taskuri.Count(t => t.Status != StatusTask.Finalizat),
             TaskuriIntarziate = taskuri.Count(t => t.Status != StatusTask.Finalizat && t.DataScadenta.Date < azi),

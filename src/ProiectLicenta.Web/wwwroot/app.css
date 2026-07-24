@@ -56,6 +56,11 @@
     --lin-space-xl: 32px;
     --lin-space-xxl: 48px;
 
+    /* Înălțime unică pt. toate barele de progres din aplicație (Dashboard, Costuri,
+       lista de taskuri) — grosime generoasă, suficientă ca procentul să încapă direct
+       pe bară, cu contrast puternic (text deschis pe fundal colorat). */
+    --lin-bar-height: 18px;
+
     /* ease-out-quart — decelerare naturală, fără bounce/elastic. */
     --lin-ease: cubic-bezier(0.165, 0.84, 0.44, 1);
 }
@@ -268,3 +273,40 @@ h1:focus {
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* ==========================================================================
+   Chips de statistici — rând compact de cifre-cheie, reutilizat pe Gantt,
+   Calendar și Resurse (pagini fără Dashboard-ul propriu), ca să existe aceeași
+   densitate de informație peste tot, nu doar pe /.
+   ========================================================================== */
+.lin-stat-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lin-space-sm);
+}
+
+.lin-stat-chip {
+    background-color: var(--lin-surface-1);
+    border: 1px solid var(--lin-hairline);
+    border-radius: var(--lin-radius-md);
+    padding: var(--lin-space-xs) var(--lin-space-md);
+    min-width: 110px;
+}
+
+.lin-stat-chip-value {
+    font-size: 1.3rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--lin-ink);
+}
+
+.lin-stat-chip-label {
+    font-size: 0.72rem;
+    color: var(--lin-ink-subtle);
+}
+
+.lin-stat-chip-value.lin-stat-success { color: var(--lin-success); }
+.lin-stat-chip-value.lin-stat-warning { color: var(--lin-warning); }
+.lin-stat-chip-value.lin-stat-danger { color: var(--lin-danger); }
+.lin-stat-chip-value.lin-stat-info { color: var(--lin-info); }

@@ -37,6 +37,25 @@
     padding: 0.1rem 0.55rem;
 }
 
+.kanban-column-header-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--lin-space-xs);
+}
+
+.kanban-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.kanban-dot-secondary { background-color: var(--lin-ink-subtle); }
+.kanban-dot-primary { background-color: var(--lin-primary); }
+.kanban-dot-warning { background-color: var(--lin-warning); }
+.kanban-dot-success { background-color: var(--lin-success); }
+.kanban-dot-danger { background-color: var(--lin-danger); }
+
 .kanban-column-body {
     padding: var(--lin-space-sm);
     display: flex;
@@ -90,4 +109,38 @@
 .kanban-card-assignee {
     font-size: 0.8rem;
     color: var(--lin-ink-subtle);
+    margin-bottom: var(--lin-space-xs);
+}
+
+.kanban-card-progress {
+    display: flex;
+    align-items: center;
+    gap: var(--lin-space-xs);
+}
+
+.kanban-card-progress-track {
+    flex: 1 1 auto;
+    height: 8px;
+    background-color: var(--lin-surface-3);
+    border-radius: var(--lin-radius-pill);
+    overflow: hidden;
+}
+
+.kanban-card-progress-fill {
+    height: 100%;
+    border-radius: var(--lin-radius-pill);
+}
+
+.kanban-progress-gol { background-color: var(--lin-surface-4); }
+.kanban-progress-inceput { background-color: var(--lin-danger); }
+.kanban-progress-avansat { background-color: var(--lin-warning); }
+.kanban-progress-complet { background-color: var(--lin-success); }
+
+.kanban-card-progress-text {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--lin-ink-subtle);
+    flex-shrink: 0;
+    min-width: 2.2em;
+    text-align: right;
 }
