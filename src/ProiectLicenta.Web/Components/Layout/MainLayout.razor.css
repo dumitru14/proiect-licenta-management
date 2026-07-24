@@ -6,6 +6,10 @@
 
 main {
     flex: 1;
+    /* Fără asta, un descendant intrinsec lat (ex. diagrama Gantt) forțează tot
+       layout-ul flex să crească peste viewport, în loc să scroleze doar în
+       containerul lui propriu — bug clasic de flexbox (min-width:auto implicit). */
+    min-width: 0;
 }
 
 .sidebar {
@@ -15,7 +19,7 @@ main {
 .top-row {
     background-color: var(--lin-canvas);
     border-bottom: 1px solid var(--lin-hairline);
-    justify-content: flex-end;
+    justify-content: space-between;
     height: 3.5rem;
     display: flex;
     align-items: center;

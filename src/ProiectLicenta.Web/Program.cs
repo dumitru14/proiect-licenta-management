@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using ProiectLicenta.Application.Alerte;
 using ProiectLicenta.Application.Authorization;
 using ProiectLicenta.Application.Calendar;
+using ProiectLicenta.Application.Cautare;
 using ProiectLicenta.Application.Common.Interfaces;
 using ProiectLicenta.Application.Costuri;
 using ProiectLicenta.Application.Dashboard;
@@ -23,6 +24,10 @@ using ProiectLicenta.Infrastructure.Services;
 using ProiectLicenta.Web.Components;
 using ProiectLicenta.Web.Components.Account;
 using ProiectLicenta.Web.Services;
+
+// Licență Community (gratuită, non-comercial) — obligatorie de setat explicit,
+// altfel QuestPDF aruncă excepție la prima generare de document.
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -68,13 +73,20 @@ builder.Services.AddScoped<IAuthorizationHandler, RolProiectAuthorizationHandler
 
 builder.Services.AddScoped<IProiectService, ProiectService>();
 builder.Services.AddScoped<ITaskItemService, TaskItemService>();
+builder.Services.AddScoped<ITaskCommentService, TaskCommentService>();
 builder.Services.AddScoped<IWorkLogService, WorkLogService>();
 builder.Services.AddScoped<IUserDirectoryService, UserDirectoryService>();
+builder.Services.AddScoped<IUserThemeService, UserThemeService>();
+builder.Services.AddScoped<IGlobalSearchService, GlobalSearchService>();
 builder.Services.AddScoped<IResursaService, ResursaService>();
 builder.Services.AddScoped<ICheltuialaService, CheltuialaService>();
 builder.Services.AddScoped<IEvenimentCalendarService, EvenimentCalendarService>();
 builder.Services.AddScoped<IAlertaService, AlertaService>();
 builder.Services.AddScoped<IAlertaGenerationService, AlertaGenerationService>();
+
+// Singleton (nu scoped) — un singur registru de abonamente pe tot procesul, ca toate
+// circuitele Blazor active să se poată abona la notificări live de alerte.
+builder.Services.AddSingleton<IAlertaNotifier, AlertaNotifier>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IInvitationService, InvitationService>();
 

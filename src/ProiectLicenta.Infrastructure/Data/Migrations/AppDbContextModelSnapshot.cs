@@ -279,6 +279,10 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("TemaPreferata")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
@@ -585,6 +589,9 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("EsteSters")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("FinalizatAutomat")
                         .HasColumnType("bit");
 
                     b.Property<Guid?>("ModifiedBy")

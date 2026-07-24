@@ -1,0 +1,103 @@
+@implements IDisposable
+
+@using ProiectLicenta.Application.Alerte
+@using ProiectLicenta.Application.Common.Interfaces
+@using ProiectLicenta.Domain.Enums
+
+@inject IAlertaNotifier AlertaNotifier
+@inject ICurrentUserContext CurrentUserContext
+@inject NavigationManager NavigationManager
+
+@if (toasturi.Count > 0)
+{
+    <div class="alerta-toast-container">
+        @foreach (var toast in toasturi)
+        {
+            <div class="alerta-toast @ClasaTip(toast.TipAlerta)" @key="toast.Id">
+                <div class="alerta-toast-body" @onclick="() => DeschideAlerta(toast)">
+                    <span class="alerta-toast-titlu">@toast.TipAlerta.LaEticheta()</span>
+                    <span class="alerta-toast-mesaj">@toast.Mesaj</span>
+                </div>
+                <button type="button" class="alerta-toast-close" @onclick="() => InchideToast(toast.Id)" aria-label="Închide">&times;</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private readonly List<AlertaDto> toasturi = new();
+    private Guid? utilizatorAbonat;
+    private Guid abonamentId;
+    private bool esteDistrus;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CurrentUserContext.AsigureazaInitializareAsync();
+        if (!CurrentUserContext.EsteAutentificat || CurrentUserContext.UserId is null)
+        {
+            return;
+        }
+
+        utilizatorAbonat = CurrentUserContext.UserId.Value;
+        abonamentId = AlertaNotifier.Aboneaza(utilizatorAbonat.Value, OnAlertaNouaAsync);
+    }
+
+    private async Task OnAlertaNouaAsync(AlertaDto alerta)
+    {
+        await InvokeAsync(() =>
+        {
+            toasturi.Add(alerta);
+            StateHasChanged();
+        });
+
+        // Auto-dispariție după câteva secunde — userul poate oricând închide manual mai devreme.
+        await Task.Delay(TimeSpan.FromSeconds(7));
+        if (!esteDistrus)
+        {
+            await InvokeAsync(() => InchideToast(alerta.Id));
+        }
+    }
+
+    private void InchideToast(Guid alertaId)
+    {
+        if (toasturi.RemoveAll(t => t.Id == alertaId) > 0)
+        {
+            StateHasChanged();
+        }
+    }
+
+    private void DeschideAlerta(AlertaDto toast)
+    {
+        InchideToast(toast.Id);
+
+        if (toast.TaskItemId is not null && toast.ProiectId is not null)
+        {
+            NavigationManager.NavigateTo($"proiecte/{toast.ProiectId}/taskuri/{toast.TaskItemId}");
+        }
+        else if (toast.ProiectId is not null)
+        {
+            NavigationManager.NavigateTo($"proiecte/{toast.ProiectId}");
+        }
+        else
+        {
+            NavigationManager.NavigateTo("alerte");
+        }
+    }
+
+    private static string ClasaTip(TipAlerta tip) => tip switch
+    {
+        TipAlerta.TaskIntarziat => "alerta-toast-danger",
+        TipAlerta.TermenApropiat => "alerta-toast-warning",
+        TipAlerta.BugetDepasit => "alerta-toast-danger",
+        _ => "alerta-toast-info"
+    };
+
+    public void Dispose()
+    {
+        esteDistrus = true;
+        if (utilizatorAbonat is not null)
+        {
+            AlertaNotifier.Dezaboneaza(utilizatorAbonat.Value, abonamentId);
+        }
+    }
+}

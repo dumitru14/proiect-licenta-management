@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using ProiectLicenta.Application.Authorization;
+using ProiectLicenta.Application.Common.Interfaces;
 using ProiectLicenta.Infrastructure.Data;
 
 namespace ProiectLicenta.Infrastructure.Authorization;
@@ -18,10 +19,12 @@ namespace ProiectLicenta.Infrastructure.Authorization;
 public class RolProiectAuthorizationHandler : AuthorizationHandler<RolProiectRequirement, Guid>
 {
     private readonly AppDbContext _context;
+    private readonly ICurrentUserContext _currentUserContext;
 
-    public RolProiectAuthorizationHandler(AppDbContext context)
+    public RolProiectAuthorizationHandler(AppDbContext context, ICurrentUserContext currentUserContext)
     {
         _context = context;
+        _currentUserContext = currentUserContext;
     }
 
     protected override async Task HandleRequirementAsync(
@@ -37,6 +40,12 @@ public class RolProiectAuthorizationHandler : AuthorizationHandler<RolProiectReq
         {
             return;
         }
+
+        // Fără asta, filtrul global de tenant (TenantId == _currentUserContext.TenantId)
+        // ar compara cu null pe un circuit proaspăt (navigare directă/reload pe o pagină
+        // care cere autorizare înaintea oricărui alt apel de serviciu) — query-ul de mai
+        // jos ar întoarce mereu 0 rânduri, deci userul ar părea mereu fără rol pe proiect.
+        await _currentUserContext.AsigureazaInitializareAsync();
 
         var rolProiect = await _context.RoluriProiect
             .AsNoTracking()

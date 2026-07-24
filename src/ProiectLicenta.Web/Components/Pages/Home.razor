@@ -10,8 +10,18 @@
 
 <PageTitle>Dashboard</PageTitle>
 
-<h1 class="mb-1">Dashboard</h1>
-<p class="lin-subtitle mb-4">Situația proiectelor tale, la zi.</p>
+<div class="d-flex justify-content-between align-items-start mb-1">
+    <div>
+        <h1 class="mb-1">Dashboard</h1>
+        <p class="lin-subtitle mb-4">Situația proiectelor tale, la zi.</p>
+    </div>
+    @if (dashboard is not null)
+    {
+        <button class="btn btn-outline-primary" @onclick="ExportaRaportPdfAsync" disabled="@seExportaPdf">
+            @(seExportaPdf ? "Se generează..." : "Exportă raport PDF")
+        </button>
+    }
+</div>
 
 @if (dashboard is null)
 {
@@ -155,6 +165,7 @@ else
 @code {
     private DashboardDto? dashboard;
     private bool graficeInitializate;
+    private bool seExportaPdf;
 
     protected override async Task OnInitializedAsync()
     {
@@ -206,6 +217,21 @@ else
         for (var i = 0; i < dashboard.BugetPeProiect.Count; i++)
         {
             await JS.InvokeVoidAsync("dashboardInterop.animateFill", $"budget-meter-{i}");
+        }
+    }
+
+    private async Task ExportaRaportPdfAsync()
+    {
+        seExportaPdf = true;
+        try
+        {
+            var pdfBytes = await DashboardService.GenereazaRaportPdfAsync();
+            var numeFisier = $"raport-dashboard-{DateTime.Now:yyyy-MM-dd}.pdf";
+            await JS.InvokeVoidAsync("dashboardInterop.downloadFile", numeFisier, pdfBytes, "application/pdf");
+        }
+        finally
+        {
+            seExportaPdf = false;
         }
     }
 

@@ -12,6 +12,7 @@ public class ProiectDto
     public DateTime DataFinalizarePlanificata { get; set; }
     public DateTime? DataFinalizareReala { get; set; }
     public StatusProiect Status { get; set; }
+    public bool FinalizatAutomat { get; set; }
     public Prioritate Prioritate { get; set; }
     public decimal BugetPlanificat { get; set; }
     public RolProiectTip RolCurent { get; set; }

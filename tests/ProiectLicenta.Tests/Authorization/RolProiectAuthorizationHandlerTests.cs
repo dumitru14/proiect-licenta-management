@@ -69,7 +69,7 @@ public class RolProiectAuthorizationHandlerTests
         };
 
         await using var context = CreateContext(dbName, currentUserContext);
-        var handler = new RolProiectAuthorizationHandler(context);
+        var handler = new RolProiectAuthorizationHandler(context, currentUserContext);
 
         var identity = new ClaimsIdentity(authenticationType: "Test");
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));

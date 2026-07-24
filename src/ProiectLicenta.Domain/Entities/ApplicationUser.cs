@@ -28,5 +28,9 @@ public class ApplicationUser : IdentityUser<Guid>, ISoftDeletable
 
     public bool EsteSters { get; set; }
 
+    /// <summary>"dark" sau "light" — preferința de temă, salvată pe user (nu local) ca
+    /// să se sincronizeze pe orice dispozitiv se autentifică, vezi IUserThemeService.</summary>
+    public string TemaPreferata { get; set; } = "dark";
+
     public Tenant Tenant { get; set; } = null!;
 }

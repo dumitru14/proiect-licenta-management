@@ -1,11 +1,17 @@
+@rendermode InteractiveServer
 @implements IDisposable
 
 @using Microsoft.AspNetCore.Components.Authorization
 @using ProiectLicenta.Application.Alerte
+@using ProiectLicenta.Application.Common.Interfaces
+@using ProiectLicenta.Application.Utilizatori
 @using ProiectLicenta.Domain.Constants
 
 @inject NavigationManager NavigationManager
 @inject IAlertaService AlertaService
+@inject IAlertaNotifier AlertaNotifier
+@inject ICurrentUserContext CurrentUserContext
+@inject IUserThemeService UserThemeService
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
@@ -70,6 +76,19 @@
                     </span>
                 </div>
                 <div class="nav-item px-3">
+                    <button type="button" class="nav-link theme-toggle-btn" @onclick="ToggleTemaAsync"
+                            title="@(tema == "dark" ? "Comută la tema luminoasă" : "Comută la tema întunecată")">
+                        @if (tema == "dark")
+                        {
+                            <span class="bi bi-sun-fill-nav-menu" aria-hidden="true"></span> <text>Temă luminoasă</text>
+                        }
+                        else
+                        {
+                            <span class="bi bi-moon-stars-fill-nav-menu" aria-hidden="true"></span> <text>Temă întunecată</text>
+                        }
+                    </button>
+                </div>
+                <div class="nav-item px-3">
                     <form action="Account/Logout" method="post">
                         <AntiforgeryToken />
                         <input type="hidden" name="ReturnUrl" value="@currentUrl" />
@@ -96,12 +115,53 @@
 
     private string? currentUrl;
     private int numarAlerteNecitite;
+    private Guid? utilizatorAbonat;
+    private Guid abonamentId;
+    private string tema = "dark";
 
     protected override async Task OnInitializedAsync()
     {
         currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
         NavigationManager.LocationChanged += OnLocationChanged;
         await IncarcaNumarAlerteAsync();
+        await AboneazaLaAlerteLiveAsync();
+        tema = await UserThemeService.GetTemaCurentaAsync();
+    }
+
+    // Reîncărcare completă (nu doar comutare client-side): App.razor citește tema din
+    // nou la fiecare randare inițială (data-bs-theme/data-theme pe <html>), iar
+    // graficele ApexCharts de pe Dashboard sunt randate prin JS interop cu culori
+    // fixate la creare — au nevoie oricum de o reinițializare completă ca să preia
+    // noua paletă (vezi dashboard-interop.js).
+    private async Task ToggleTemaAsync()
+    {
+        var temaNoua = tema == "dark" ? "light" : "dark";
+        await UserThemeService.SetTemaAsync(temaNoua);
+        NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+    }
+
+    // Abonare la notificări live (vezi IAlertaNotifier): NavMenu trăiește cât circuitul
+    // (nu e recreat între navigări), deci se abonează o singură dată aici și rămâne
+    // abonat pe toată durata sesiunii, nu doar la reîncărcare/navigare.
+    private async Task AboneazaLaAlerteLiveAsync()
+    {
+        await CurrentUserContext.AsigureazaInitializareAsync();
+        if (!CurrentUserContext.EsteAutentificat || CurrentUserContext.UserId is null)
+        {
+            return;
+        }
+
+        utilizatorAbonat = CurrentUserContext.UserId.Value;
+        abonamentId = AlertaNotifier.Aboneaza(utilizatorAbonat.Value, OnAlertaNouaAsync);
+    }
+
+    private Task OnAlertaNouaAsync(AlertaDto alerta)
+    {
+        return InvokeAsync(() =>
+        {
+            numarAlerteNecitite++;
+            StateHasChanged();
+        });
     }
 
     private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -125,5 +185,10 @@
     public void Dispose()
     {
         NavigationManager.LocationChanged -= OnLocationChanged;
+
+        if (utilizatorAbonat is not null)
+        {
+            AlertaNotifier.Dezaboneaza(utilizatorAbonat.Value, abonamentId);
+        }
     }
 }

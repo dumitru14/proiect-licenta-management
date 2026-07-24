@@ -35,13 +35,13 @@ else
                     <tr>
                         <th>Nume</th>
                         <th>Status</th>
-                        <th>Prioritate</th>
-                        <th>Termen</th>
+                        <th style="cursor:pointer" @onclick='() => SorteazaDupa("prioritate")'>Prioritate@(SageataSortare("prioritate"))</th>
+                        <th style="cursor:pointer" @onclick='() => SorteazaDupa("termen")'>Termen@(SageataSortare("termen"))</th>
                         <th>Rolul tău</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var p in proiecte)
+                    @foreach (var p in ProiecteSortate)
                     {
                         <tr class="lin-row-hover" style="cursor:pointer" @onclick="() => Deschide(p.Id)">
                             <td>@p.Nume</td>
@@ -59,11 +59,43 @@ else
 
 @code {
     private List<ProiectListItemDto>? proiecte;
+    private string sortColumn = "";
+    private bool sortAscending = true;
 
     protected override async Task OnInitializedAsync()
     {
         proiecte = await ProiectService.GetProiecteAccesibileAsync();
     }
+
+    private List<ProiectListItemDto> ProiecteSortate
+    {
+        get
+        {
+            var sursa = proiecte ?? new List<ProiectListItemDto>();
+            return sortColumn switch
+            {
+                "prioritate" => (sortAscending ? sursa.OrderBy(p => p.Prioritate) : sursa.OrderByDescending(p => p.Prioritate)).ToList(),
+                "termen" => (sortAscending ? sursa.OrderBy(p => p.DataFinalizarePlanificata) : sursa.OrderByDescending(p => p.DataFinalizarePlanificata)).ToList(),
+                _ => sursa
+            };
+        }
+    }
+
+    private void SorteazaDupa(string coloana)
+    {
+        if (sortColumn == coloana)
+        {
+            sortAscending = !sortAscending;
+        }
+        else
+        {
+            sortColumn = coloana;
+            sortAscending = true;
+        }
+    }
+
+    private string SageataSortare(string coloana)
+        => sortColumn != coloana ? "" : (sortAscending ? " ▲" : " ▼");
 
     private void Deschide(Guid proiectId) => NavigationManager.NavigateTo($"proiecte/{proiectId}");
 }

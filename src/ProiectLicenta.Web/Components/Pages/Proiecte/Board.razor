@@ -1,0 +1,242 @@
+@page "/proiecte/{ProiectId:guid}/board"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Application.Taskuri
+@using ProiectLicenta.Domain.Enums
+
+@inject IProiectService ProiectService
+@inject ITaskItemService TaskItemService
+@inject IAuthorizationService AuthorizationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>Board - @(proiect?.Nume ?? "Proiect")</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (proiect is null)
+{
+    <div class="alert alert-danger">Nu ai acces la acest proiect (sau nu există).</div>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <h1>@proiect.Nume</h1>
+            <p class="text-muted mb-0">Board Kanban</p>
+        </div>
+        <a class="btn btn-outline-secondary" href="proiecte/@ProiectId">&larr; Înapoi la proiect</a>
+    </div>
+
+    @if (!poateEdita)
+    {
+        <div class="alert alert-info py-2">Ai doar drepturi de vizualizare (Viewer) — nu poți muta carduri.</div>
+    }
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <select class="form-select form-select-sm w-auto" @bind="filtruPrioritateText">
+            <option value="">Toate prioritățile</option>
+            @foreach (var p in Enum.GetValues<Prioritate>())
+            {
+                <option value="@p">@p.LaEticheta()</option>
+            }
+        </select>
+        <select class="form-select form-select-sm w-auto" @bind="filtruAsignatText">
+            <option value="">Toți asignații</option>
+            <option value="neasignat">Neasignat</option>
+            @foreach (var m in membriPentruFiltru)
+            {
+                <option value="@m.UtilizatorId">@m.NumeComplet</option>
+            }
+        </select>
+        <select class="form-select form-select-sm w-auto" @bind="filtruTermen">
+            <option value="toate">Orice termen</option>
+            <option value="intarziate">Întârziate</option>
+            <option value="urmatoarele7">Următoarele 7 zile</option>
+        </select>
+        @if (ExistaFiltreActive)
+        {
+            <button class="btn btn-sm btn-outline-secondary" @onclick="ResetFiltre">Resetează filtre</button>
+        }
+    </div>
+
+    <div class="kanban-board">
+        @foreach (var status in Coloane)
+        {
+            <div class="kanban-column" @ondragover:preventDefault @ondrop="() => OnDropAsync(status)">
+                <div class="kanban-column-header">
+                    <span>@status.LaEticheta()</span>
+                    <span class="kanban-count">@TaskuriDinColoana(status).Count</span>
+                </div>
+                <div class="kanban-column-body">
+                    @foreach (var t in TaskuriDinColoana(status))
+                    {
+                        <div class="kanban-card @(t.Id == draggedTaskId ? "kanban-card-dragging" : "")"
+                             draggable="@(poateEdita ? "true" : "false")"
+                             @ondragstart="() => OnDragStart(t.Id)"
+                             @ondragend="() => draggedTaskId = null"
+                             @onclick="() => NavigheazaLaTask(t.Id)">
+                            <div class="kanban-card-title">
+                                @if (t.EsteMilestone)
+                                {
+                                    <span class="me-1" title="Milestone">🚩</span>
+                                }
+                                @t.Titlu
+                            </div>
+                            <div class="kanban-card-meta">
+                                <span class="badge @ClasaPrioritate(t.Prioritate)">@t.Prioritate.LaEticheta()</span>
+                                <span class="kanban-card-due">@t.DataScadenta.ToString("dd.MM.yyyy")</span>
+                            </div>
+                            <div class="kanban-card-assignee">@(t.AsignatNumeComplet ?? "Neasignat")</div>
+                        </div>
+                    }
+                    @if (TaskuriDinColoana(status).Count == 0)
+                    {
+                        <p class="kanban-empty text-muted">Niciun task.</p>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid ProiectId { get; set; }
+
+    private static readonly StatusTask[] Coloane =
+    {
+        StatusTask.DeFacut, StatusTask.InLucru, StatusTask.InRevizuire, StatusTask.Finalizat, StatusTask.Blocat
+    };
+
+    private bool seIncarca = true;
+    private bool poateEdita;
+    private bool seProceseazaMutare;
+    private ProiectDto? proiect;
+    private List<TaskItemDto> taskuri = new();
+    private List<MembruEchipaDto> membriPentruFiltru = new();
+    private Guid? draggedTaskId;
+
+    private string filtruPrioritateText = "";
+    private string filtruAsignatText = "";
+    private string filtruTermen = "toate";
+
+    private bool ExistaFiltreActive =>
+        filtruPrioritateText != "" || filtruAsignatText != "" || filtruTermen != "toate";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var rezultatEditare = await AuthorizationService.AuthorizeAsync(
+            authState.User, ProiectId, PoliticiAutorizare.ProiectContributor);
+        poateEdita = rezultatEditare.Succeeded;
+
+        proiect = await ProiectService.GetByIdAsync(ProiectId);
+        if (proiect is not null)
+        {
+            taskuri = await TaskItemService.GetTaskuriByProiectAsync(ProiectId);
+            membriPentruFiltru = await ProiectService.GetMembriEchipaAsync(ProiectId);
+        }
+
+        seIncarca = false;
+    }
+
+    private void ResetFiltre()
+    {
+        filtruPrioritateText = "";
+        filtruAsignatText = "";
+        filtruTermen = "toate";
+    }
+
+    private List<TaskItemDto> TaskuriFiltrate()
+    {
+        IEnumerable<TaskItemDto> rezultat = taskuri;
+
+        if (Enum.TryParse<Prioritate>(filtruPrioritateText, out var prioritate))
+        {
+            rezultat = rezultat.Where(t => t.Prioritate == prioritate);
+        }
+
+        if (filtruAsignatText == "neasignat")
+        {
+            rezultat = rezultat.Where(t => t.AsignatUtilizatorId is null);
+        }
+        else if (Guid.TryParse(filtruAsignatText, out var asignatId))
+        {
+            rezultat = rezultat.Where(t => t.AsignatUtilizatorId == asignatId);
+        }
+
+        var azi = DateTime.Today;
+        rezultat = filtruTermen switch
+        {
+            "intarziate" => rezultat.Where(t => t.DataScadenta.Date < azi && t.Status != StatusTask.Finalizat),
+            "urmatoarele7" => rezultat.Where(t => t.DataScadenta.Date >= azi && t.DataScadenta.Date <= azi.AddDays(7)),
+            _ => rezultat
+        };
+
+        return rezultat.ToList();
+    }
+
+    private List<TaskItemDto> TaskuriDinColoana(StatusTask status)
+        => TaskuriFiltrate().Where(t => t.Status == status).ToList();
+
+    private void OnDragStart(Guid taskId)
+    {
+        if (!poateEdita)
+        {
+            return;
+        }
+
+        draggedTaskId = taskId;
+    }
+
+    // Reautorizăm server-side (poateEdita e calculat o singură dată, la încărcare, din
+    // AuthorizationService — imun la manipulare client, spre deosebire de atributul
+    // draggable, care e doar un indiciu vizual) — un Viewer nu poate muta carduri chiar
+    // dacă ar reuși să declanșeze evenimentul de drop direct.
+    private async Task OnDropAsync(StatusTask statusNou)
+    {
+        if (!poateEdita || draggedTaskId is null || seProceseazaMutare)
+        {
+            return;
+        }
+
+        var taskId = draggedTaskId.Value;
+        draggedTaskId = null;
+
+        var task = taskuri.FirstOrDefault(t => t.Id == taskId);
+        if (task is null || task.Status == statusNou)
+        {
+            return;
+        }
+
+        seProceseazaMutare = true;
+        try
+        {
+            await TaskItemService.ActualizeazaStatusAsync(taskId, statusNou);
+            taskuri = await TaskItemService.GetTaskuriByProiectAsync(ProiectId);
+        }
+        finally
+        {
+            seProceseazaMutare = false;
+        }
+    }
+
+    private void NavigheazaLaTask(Guid taskId)
+        => NavigationManager.NavigateTo($"proiecte/{ProiectId}/taskuri/{taskId}");
+
+    private static string ClasaPrioritate(Prioritate p) => p switch
+    {
+        Prioritate.Scazuta => "bg-secondary",
+        Prioritate.Medie => "bg-primary",
+        Prioritate.Ridicata => "bg-warning",
+        Prioritate.Critica => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

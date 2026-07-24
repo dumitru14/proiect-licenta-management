@@ -70,6 +70,7 @@ public class ProiectService : IProiectService
             DataFinalizarePlanificata = proiect.DataFinalizarePlanificata,
             DataFinalizareReala = proiect.DataFinalizareReala,
             Status = proiect.Status,
+            FinalizatAutomat = proiect.FinalizatAutomat,
             Prioritate = proiect.Prioritate,
             BugetPlanificat = proiect.BugetPlanificat,
             RolCurent = rolProiect.Rol
@@ -131,6 +132,11 @@ public class ProiectService : IProiectService
         proiect.BugetPlanificat = dto.BugetPlanificat;
         proiect.UpdatedAt = DateTime.UtcNow;
         proiect.ModifiedBy = modificatDe;
+
+        // Orice salvare manuală a proiectului (inclusiv Status) e o decizie explicită a
+        // Owner-ului — de-acum înainte automatizarea din TaskItemService nu mai poate
+        // "redeschide" singură acest proiect dacă apare un task neterminat.
+        proiect.FinalizatAutomat = false;
 
         await _context.SaveChangesAsync();
     }

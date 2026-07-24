@@ -1,5 +1,8 @@
-﻿<!DOCTYPE html>
-<html lang="ro" data-bs-theme="dark">
+﻿@using ProiectLicenta.Application.Utilizatori
+@inject IUserThemeService UserThemeService
+
+<!DOCTYPE html>
+<html lang="ro" data-bs-theme="@tema" data-theme="@tema">
 
 <head>
     <meta charset="utf-8" />
@@ -7,6 +10,7 @@
     <base href="/" />
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
+    <link rel="stylesheet" href="@Assets["lib/frappe-gantt/frappe-gantt.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["ProiectLicenta.Web.styles.css"]" />
     <ImportMap />
@@ -19,7 +23,20 @@
     <ReconnectModal />
     <script src="@Assets["lib/apexcharts/apexcharts.min.js"]"></script>
     <script src="@Assets["js/dashboard-interop.js"]"></script>
+    <script src="@Assets["lib/frappe-gantt/frappe-gantt.umd.js"]"></script>
+    <script src="@Assets["js/gantt-interop.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
 </html>
+
+@code {
+    // "dark" implicit — potrivit atât înainte de autentificare (pagina de Login), cât
+    // și ca fallback dacă citirea preferinței eșuează dintr-un motiv oarecare.
+    private string tema = "dark";
+
+    protected override async Task OnInitializedAsync()
+    {
+        tema = await UserThemeService.GetTemaCurentaAsync();
+    }
+}

@@ -1,0 +1,120 @@
+@rendermode InteractiveServer
+@implements IDisposable
+
+@using ProiectLicenta.Application.Cautare
+
+@inject IGlobalSearchService GlobalSearchService
+@inject NavigationManager NavigationManager
+
+<div class="cautare-globala">
+    <input type="search" class="form-control form-control-sm cautare-input"
+           placeholder="Caută proiecte și taskuri..."
+           value="@termen"
+           @oninput="OnCautareInput"
+           @onfocus="OnInputFocus"
+           @onblur="OnInputBlur" />
+
+    @if (seAfiseazaRezultate)
+    {
+        <div class="cautare-dropdown">
+            @if (rezultate.Count == 0)
+            {
+                <div class="cautare-item cautare-empty">@(seCauta ? "Se caută..." : "Niciun rezultat.")</div>
+            }
+            else
+            {
+                @foreach (var r in rezultate)
+                {
+                    <div class="cautare-item" @onmousedown="() => NavigheazaLaRezultat(r)" @onmousedown:preventDefault>
+                        <span class="cautare-tip">@(r.Tip == "proiect" ? "Proiect" : "Task")</span>
+                        <span class="cautare-titlu">@r.Titlu</span>
+                        @if (r.ProiectNume is not null)
+                        {
+                            <span class="cautare-context">@r.ProiectNume</span>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string termen = "";
+    private List<RezultatCautareDto> rezultate = new();
+    private bool seCauta;
+    private bool seAfiseazaRezultate;
+    private CancellationTokenSource? debounceCts;
+
+    // Debounce simplu, direct în C# — fiecare tastă anulează așteptarea anterioară;
+    // interogarea reală pornește doar după 300ms fără o nouă apăsare. Blazor Server
+    // ar face altfel un round-trip la fiecare literă tastată; nu e nevoie de JS
+    // interop pentru asta, un CancellationTokenSource resetat e suficient.
+    private async Task OnCautareInput(ChangeEventArgs e)
+    {
+        termen = e.Value?.ToString() ?? "";
+
+        debounceCts?.Cancel();
+        debounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        debounceCts = cts;
+
+        if (termen.Trim().Length < 2)
+        {
+            rezultate = new();
+            seAfiseazaRezultate = false;
+            return;
+        }
+
+        seAfiseazaRezultate = true;
+        seCauta = true;
+
+        try
+        {
+            await Task.Delay(300, cts.Token);
+            rezultate = await GlobalSearchService.CautaAsync(termen);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        if (!cts.IsCancellationRequested)
+        {
+            seCauta = false;
+        }
+    }
+
+    private void OnInputFocus()
+    {
+        if (termen.Trim().Length >= 2)
+        {
+            seAfiseazaRezultate = true;
+        }
+    }
+
+    // Întârziere înainte de ascundere: un click pe un rezultat declanșează mai întâi
+    // @onmousedown (înainte ca blur-ul input-ului să apuce să ascundă dropdown-ul) —
+    // fără această întârziere, blur-ul ar ascunde lista chiar înainte ca navigarea
+    // din NavigheazaLaRezultat să apuce să pornească.
+    private async Task OnInputBlur()
+    {
+        await Task.Delay(150);
+        seAfiseazaRezultate = false;
+    }
+
+    private void NavigheazaLaRezultat(RezultatCautareDto r)
+    {
+        var ruta = r.Tip == "proiect" ? $"proiecte/{r.Id}" : $"proiecte/{r.ProiectId}/taskuri/{r.Id}";
+        termen = "";
+        rezultate = new();
+        seAfiseazaRezultate = false;
+        NavigationManager.NavigateTo(ruta);
+    }
+
+    public void Dispose()
+    {
+        debounceCts?.Cancel();
+        debounceCts?.Dispose();
+    }
+}

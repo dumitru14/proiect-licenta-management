@@ -1,0 +1,93 @@
+.kanban-board {
+    display: flex;
+    gap: var(--lin-space-md);
+    overflow-x: auto;
+    padding-bottom: var(--lin-space-sm);
+    align-items: flex-start;
+}
+
+.kanban-column {
+    flex: 0 0 280px;
+    width: 280px;
+    background-color: var(--lin-surface-1);
+    border: 1px solid var(--lin-hairline);
+    border-radius: var(--lin-radius-lg);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 260px);
+    transition: background-color 0.15s var(--lin-ease), border-color 0.15s var(--lin-ease);
+}
+
+.kanban-column-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--lin-space-sm) var(--lin-space-md);
+    border-bottom: 1px solid var(--lin-hairline);
+    font-weight: 600;
+    color: var(--lin-ink);
+}
+
+.kanban-count {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--lin-ink-subtle);
+    background-color: var(--lin-surface-3);
+    border-radius: var(--lin-radius-pill);
+    padding: 0.1rem 0.55rem;
+}
+
+.kanban-column-body {
+    padding: var(--lin-space-sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--lin-space-xs);
+    overflow-y: auto;
+    min-height: 80px;
+}
+
+.kanban-empty {
+    font-size: 0.85rem;
+    margin: var(--lin-space-xs) 0 0;
+}
+
+.kanban-card {
+    background-color: var(--lin-surface-2);
+    border: 1px solid var(--lin-hairline);
+    border-radius: var(--lin-radius-md);
+    padding: var(--lin-space-sm);
+    cursor: pointer;
+    transition: background-color 0.15s var(--lin-ease), border-color 0.15s var(--lin-ease), transform 0.15s var(--lin-ease);
+}
+
+.kanban-card:hover {
+    background-color: var(--lin-surface-3);
+    border-color: var(--lin-hairline-strong);
+}
+
+.kanban-card-dragging {
+    opacity: 0.4;
+}
+
+.kanban-card-title {
+    font-weight: 500;
+    color: var(--lin-ink);
+    margin-bottom: var(--lin-space-xs);
+}
+
+.kanban-card-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--lin-space-xs);
+}
+
+.kanban-card-due {
+    font-size: 0.8rem;
+    color: var(--lin-ink-subtle);
+}
+
+.kanban-card-assignee {
+    font-size: 0.8rem;
+    color: var(--lin-ink-subtle);
+}

@@ -1,0 +1,89 @@
+.alerta-toast-container {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1080;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 360px;
+}
+
+.alerta-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    background-color: var(--lin-surface-2);
+    border: 1px solid var(--lin-hairline);
+    border-radius: var(--lin-radius-md);
+    padding: 0.65rem 0.75rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    animation: alerta-toast-in 0.25s var(--lin-ease) both;
+}
+
+.alerta-toast-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    cursor: pointer;
+}
+
+.alerta-toast-titlu {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--lin-ink-subtle);
+}
+
+.alerta-toast-titlu::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--lin-primary);
+}
+
+.alerta-toast-warning .alerta-toast-titlu::before {
+    background-color: var(--lin-warning);
+}
+
+.alerta-toast-danger .alerta-toast-titlu::before {
+    background-color: var(--lin-danger);
+}
+
+.alerta-toast-mesaj {
+    font-size: 0.85rem;
+    color: var(--lin-ink);
+}
+
+.alerta-toast-close {
+    background: none;
+    border: none;
+    color: var(--lin-ink-subtle);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+}
+
+.alerta-toast-close:hover {
+    color: var(--lin-ink);
+}
+
+@keyframes alerta-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

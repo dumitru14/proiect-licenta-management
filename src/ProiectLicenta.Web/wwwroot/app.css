@@ -60,6 +60,48 @@
     --lin-ease: cubic-bezier(0.165, 0.84, 0.44, 1);
 }
 
+/* Temă light — aceleași tokeni, valori deschise la culoare. Paleta Linear documentată
+   nu are variantă light explicită, deci am extras una coerentă cu principiile deja
+   aplicate mai sus: profunzime din treapta de surface + hairline border, fără
+   box-shadow, aceiași accenți de brand (primary/success/warning/danger), doar puțin
+   închiși unde era nevoie de contrast pe fundal alb. */
+:root[data-theme="light"] {
+    color-scheme: light;
+
+    --bs-body-bg: #ffffff;
+    --bs-body-color: #1a1b1e;
+    --bs-emphasis-color: #000000;
+    --bs-secondary-color: #6b6f76;
+    --bs-secondary-bg: #f1f2f4;
+    --bs-tertiary-color: #8a8f98;
+    --bs-tertiary-bg: #f7f7f8;
+    --bs-border-color: #e3e4e8;
+    --bs-border-color-translucent: rgba(26, 27, 30, 0.1);
+    --bs-link-color: #4b56c4;
+    --bs-link-hover-color: #3944a3;
+    --bs-primary: #4b56c4;
+    --bs-primary-rgb: 75, 86, 196;
+
+    --lin-canvas: #ffffff;
+    --lin-surface-1: #f8f8f9;
+    --lin-surface-2: #f1f2f4;
+    --lin-surface-3: #e9eaed;
+    --lin-surface-4: #e3e4e8;
+    --lin-hairline: #e3e4e8;
+    --lin-hairline-strong: #cfd1d6;
+    --lin-ink: #1a1b1e;
+    --lin-ink-muted: #3d4048;
+    --lin-ink-subtle: #6b6f76;
+    --lin-ink-tertiary: #8a8f98;
+    --lin-primary: #4b56c4;
+    --lin-primary-hover: #3944a3;
+    --lin-primary-focus: #4b56c4;
+    --lin-success: #178a3d;
+    --lin-warning: #a1650a;
+    --lin-danger: #c8272c;
+    --lin-info: #1f76b0;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.001ms !important;

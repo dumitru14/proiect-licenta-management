@@ -13,6 +13,18 @@ public interface ITaskItemService
 
     Task UpdateAsync(Guid taskId, TaskItemFormDto dto);
 
+    /// <summary>
+    /// Actualizare punctuală a intervalului (folosită de drag/resize pe Gantt) — nu
+    /// atinge celelalte câmpuri, spre deosebire de UpdateAsync. Null = succes.
+    /// </summary>
+    Task<string?> ActualizeazaProgramareAsync(Guid taskId, DateTime dataInceput, DateTime dataScadenta);
+
+    /// <summary>
+    /// Actualizare punctuală a statusului (folosită de drag&amp;drop pe Board-ul Kanban) —
+    /// nu atinge celelalte câmpuri, spre deosebire de UpdateAsync.
+    /// </summary>
+    Task ActualizeazaStatusAsync(Guid taskId, StatusTask statusNou);
+
     Task SoftDeleteAsync(Guid taskId);
 
     /// <summary>Taskurile din același proiect, exceptând taskul curent — pentru dropdown-uri (părinte/dependențe).</summary>

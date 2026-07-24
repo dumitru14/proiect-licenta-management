@@ -4,16 +4,19 @@
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 @using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Common.Interfaces
 @using ProiectLicenta.Application.Resurse
 @using ProiectLicenta.Application.Taskuri
 @using ProiectLicenta.Application.Utilizatori
 @using ProiectLicenta.Domain.Enums
 
 @inject ITaskItemService TaskItemService
+@inject ITaskCommentService TaskCommentService
 @inject IResursaService ResursaService
 @inject IWorkLogService WorkLogService
 @inject IUserDirectoryService UserDirectoryService
 @inject IAuthorizationService AuthorizationService
+@inject ICurrentUserContext CurrentUserContext
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager NavigationManager
 
@@ -316,6 +319,48 @@ else
             </EditForm>
         </div>
     }
+
+    <hr class="my-4" />
+    <h4>Comentarii</h4>
+
+    @if (eroareComentariu is not null)
+    {
+        <div class="alert alert-warning py-2 col-lg-7">@eroareComentariu</div>
+    }
+
+    @if (!comentarii.Any())
+    {
+        <p class="text-muted">Niciun comentariu încă.</p>
+    }
+    else
+    {
+        <ul class="list-group mb-3 col-lg-7">
+            @foreach (var c in comentarii)
+            {
+                <li class="list-group-item">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <strong>@c.AutorNumeComplet</strong>
+                            <span class="text-muted small ms-2">@c.CreatedAt.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+                        @if (c.AutorUtilizatorId == currentUserId || poateModeraComentarii)
+                        {
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeComentariu(c.Id)">Șterge</button>
+                        }
+                    </div>
+                    <p class="mb-0 mt-1">@c.Continut</p>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (poateEdita)
+    {
+        <div class="col-lg-7">
+            <textarea class="form-control mb-2" rows="2" placeholder="Scrie un comentariu..." @bind="comentariuNouText"></textarea>
+            <button class="btn btn-secondary" @onclick="AdaugaComentariu">Adaugă comentariu</button>
+        </div>
+    }
 }
 
 @code {
@@ -356,6 +401,12 @@ else
     private decimal totalOreLucrate;
     private readonly WorkLogFormDto workLogModel = new();
 
+    private List<TaskCommentDto> comentarii = new();
+    private string comentariuNouText = "";
+    private string? eroareComentariu;
+    private bool poateModeraComentarii;
+    private Guid currentUserId;
+
     protected override async Task OnInitializedAsync()
     {
         // "Poate vedea" pagina = are orice rol pe proiect (implicit prin faptul că
@@ -386,6 +437,13 @@ else
             authState.User, ProiectId, PoliticiAutorizare.ProiectContributor);
         poateEdita = rezultatEditare.Succeeded;
 
+        var rezultatModerare = await AuthorizationService.AuthorizeAsync(
+            authState.User, ProiectId, PoliticiAutorizare.ProiectOwner);
+        poateModeraComentarii = rezultatModerare.Succeeded;
+
+        await CurrentUserContext.AsigureazaInitializareAsync();
+        currentUserId = CurrentUserContext.UserId!.Value;
+
         model.ParentTaskId = task.ParentTaskId;
         model.Titlu = task.Titlu;
         model.Descriere = task.Descriere;
@@ -408,6 +466,7 @@ else
             .ToList();
         await IncarcaAlocariAsync();
         await IncarcaOreLucrateAsync();
+        await IncarcaComentariiAsync();
 
         seIncarca = false;
     }
@@ -510,5 +569,26 @@ else
     {
         await WorkLogService.DeleteAsync(workLogId);
         await IncarcaOreLucrateAsync();
+    }
+
+    private async Task IncarcaComentariiAsync()
+    {
+        comentarii = await TaskCommentService.GetByTaskAsync(TaskId);
+    }
+
+    private async Task AdaugaComentariu()
+    {
+        eroareComentariu = await TaskCommentService.CreateAsync(TaskId, comentariuNouText);
+        if (eroareComentariu is null)
+        {
+            comentariuNouText = "";
+            await IncarcaComentariiAsync();
+        }
+    }
+
+    private async Task StergeComentariu(Guid comentariuId)
+    {
+        eroareComentariu = await TaskCommentService.DeleteAsync(comentariuId);
+        await IncarcaComentariiAsync();
     }
 }

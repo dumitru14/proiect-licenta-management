@@ -86,6 +86,11 @@ public class TaskItemService : ITaskItemService
 
         _context.Taskuri.Add(task);
         await _context.SaveChangesAsync();
+
+        // Un task nou pe un proiect deja finalizat (automat) înseamnă că a mai apărut
+        // muncă neterminată — verificăm și eventual redeschidem, vezi metoda pt. detalii.
+        await VerificaAutomatizareFinalizareAsync(proiectId);
+
         return task.Id;
     }
 
@@ -120,6 +125,56 @@ public class TaskItemService : ITaskItemService
         }
 
         await _context.SaveChangesAsync();
+        await VerificaAutomatizareFinalizareAsync(task.ProiectId);
+    }
+
+    public async Task<string?> ActualizeazaProgramareAsync(Guid taskId, DateTime dataInceput, DateTime dataScadenta)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var modificatDe = _currentUserContext.UserId!.Value;
+
+        if (dataScadenta.Date < dataInceput.Date)
+        {
+            return "Data de scadență nu poate fi înainte de data de început.";
+        }
+
+        var task = await _context.Taskuri.FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task is null)
+        {
+            return "Taskul nu a fost găsit.";
+        }
+
+        task.DataInceput = dataInceput.Date;
+        task.DataScadenta = dataScadenta.Date;
+        task.UpdatedAt = DateTime.UtcNow;
+        task.ModifiedBy = modificatDe;
+
+        await _context.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task ActualizeazaStatusAsync(Guid taskId, StatusTask statusNou)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var modificatDe = _currentUserContext.UserId!.Value;
+
+        var task = await _context.Taskuri.FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task is null)
+        {
+            return;
+        }
+
+        task.Status = statusNou;
+        task.UpdatedAt = DateTime.UtcNow;
+        task.ModifiedBy = modificatDe;
+
+        if (task.Status == StatusTask.Finalizat && task.DataFinalizareReala is null)
+        {
+            task.DataFinalizareReala = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync();
+        await VerificaAutomatizareFinalizareAsync(task.ProiectId);
     }
 
     public async Task SoftDeleteAsync(Guid taskId)
@@ -214,6 +269,54 @@ public class TaskItemService : ITaskItemService
 
         _context.DependenteTaskuri.Remove(dependenta);
         await _context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Automatizare hardcodată (contribuția "automatizare" a temei): dacă toate taskurile
+    /// unui proiect sunt Finalizate, proiectul trece automat la StatusProiect.Finalizat.
+    /// Declanșată după orice creare/schimbare de status de task, din CreateAsync/
+    /// UpdateAsync/ActualizeazaStatusAsync mai sus.
+    ///
+    /// Simetric: dacă un proiect finalizat *automat* (Proiect.FinalizatAutomat) ajunge să
+    /// aibă un task neterminat (ex: se adaugă un task nou, sau un task e redeschis), se
+    /// întoarce automat la StatusProiect.InDesfasurare — altfel ar rămâne blocat pe
+    /// "Finalizat" cu muncă neterminată în el. O finalizare MANUALĂ (din formularul de
+    /// proiect, vezi ProiectService.UpdateAsync) nu are FinalizatAutomat, deci nu e
+    /// niciodată redeschisă automat — respectăm decizia explicită a Owner-ului.
+    /// </summary>
+    private async Task VerificaAutomatizareFinalizareAsync(Guid proiectId)
+    {
+        var proiect = await _context.Proiecte.FirstOrDefaultAsync(p => p.Id == proiectId);
+        if (proiect is null)
+        {
+            return;
+        }
+
+        var statusuriTaskuri = await _context.Taskuri
+            .Where(t => t.ProiectId == proiectId)
+            .Select(t => t.Status)
+            .ToListAsync();
+
+        // Un proiect fără taskuri nu poate fi "complet" automat — n-are nicio muncă
+        // înregistrată de finalizat.
+        var toateFinalizate = statusuriTaskuri.Count > 0 && statusuriTaskuri.All(s => s == StatusTask.Finalizat);
+
+        if (toateFinalizate && proiect.Status != StatusProiect.Finalizat)
+        {
+            proiect.Status = StatusProiect.Finalizat;
+            proiect.FinalizatAutomat = true;
+            proiect.DataFinalizareReala ??= DateTime.UtcNow;
+            proiect.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+        }
+        else if (!toateFinalizate && proiect.Status == StatusProiect.Finalizat && proiect.FinalizatAutomat)
+        {
+            proiect.Status = StatusProiect.InDesfasurare;
+            proiect.FinalizatAutomat = false;
+            proiect.DataFinalizareReala = null;
+            proiect.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+        }
     }
 
     private async Task<TaskItemDto> IncarcaDtoAsync(TaskItem task)

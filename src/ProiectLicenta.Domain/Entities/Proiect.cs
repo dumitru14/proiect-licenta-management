@@ -20,6 +20,15 @@ public class Proiect : BaseEntity, ITenantEntity
 
     public StatusProiect Status { get; set; } = StatusProiect.Planificat;
 
+    /// <summary>
+    /// True doar dacă statusul curent Finalizat a fost setat de automatizarea "toate
+    /// taskurile finalizate", nu manual de un user — vezi TaskItemService pt. logica
+    /// automatizării. Distincția contează la adăugarea unui task nou pe un proiect deja
+    /// finalizat: doar o finalizare automată se poate "redeschide" automat, nu una aleasă
+    /// explicit de Owner.
+    /// </summary>
+    public bool FinalizatAutomat { get; set; }
+
     public Prioritate Prioritate { get; set; } = Prioritate.Medie;
 
     public decimal BugetPlanificat { get; set; }

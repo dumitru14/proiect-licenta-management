@@ -4,9 +4,11 @@
 
 @using Microsoft.AspNetCore.Authorization
 @using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Application.Taskuri
 @using ProiectLicenta.Domain.Enums
 
 @inject IProiectService ProiectService
+@inject ITaskItemService TaskItemService
 @inject NavigationManager NavigationManager
 
 <PageTitle>Proiect nou</PageTitle>
@@ -16,6 +18,26 @@
 <EditForm Model="model" OnValidSubmit="Salveaza" FormName="creare-proiect" class="col-lg-6">
     <DataAnnotationsValidator />
     <ValidationSummary class="text-danger" />
+
+    <div class="mb-3">
+        <label class="form-label">Șablon</label>
+        <select class="form-select" @bind="sablonSelectat">
+            @foreach (var s in Sabloane.Keys)
+            {
+                <option value="@s">@s</option>
+            }
+        </select>
+        <div class="form-text">
+            @if (sablonSelectat == SablonGol)
+            {
+                <text>Pornești de la un proiect gol, fără taskuri predefinite.</text>
+            }
+            else
+            {
+                <text>Precompletează automat @Sabloane[sablonSelectat].Count taskuri tipice, înlănțuite Finish-to-Start — fără asignare de persoane.</text>
+            }
+        </div>
+    </div>
 
     <div class="mb-3">
         <label class="form-label">Nume</label>
@@ -62,12 +84,80 @@
 </EditForm>
 
 @code {
+    private const string SablonGol = "Proiect gol";
+
+    /// <summary>Un item de șablon: titlu + interval (zile de la data de start a proiectului) +
+    /// dacă depinde (Finish-to-Start) de taskul anterior din listă.</summary>
+    private record TaskSablon(string Titlu, int OffsetInceput, int OffsetScadenta, bool DependeDeAnterior, bool EsteMilestone = false);
+
+    // 2-3 șabloane fixe, definite în cod — suficient pentru a demonstra conceptul, fără
+    // sistem de șabloane custom/salvabile de useri. Taskurile sunt înlănțuite
+    // Finish-to-Start, fără asignare de persoane (asta rămâne la userul care creează
+    // proiectul, cerință explicită).
+    private static readonly Dictionary<string, List<TaskSablon>> Sabloane = new()
+    {
+        [SablonGol] = new(),
+        ["Sprint 2 săptămâni"] = new()
+        {
+            new("Planificare sprint", 0, 1, false),
+            new("Dezvoltare funcționalități", 1, 8, true),
+            new("Code review", 8, 10, true),
+            new("Testare QA", 10, 12, true),
+            new("Retro sprint", 12, 14, true, EsteMilestone: true)
+        },
+        ["Lansare produs"] = new()
+        {
+            new("Definire cerințe și scop", 0, 5, false),
+            new("Design UI/UX", 5, 15, true),
+            new("Dezvoltare MVP", 15, 40, true),
+            new("Testare QA", 40, 50, true),
+            new("Pregătire materiale marketing", 30, 50, false),
+            new("Lansare oficială", 50, 51, true, EsteMilestone: true),
+            new("Monitorizare post-lansare", 51, 58, true)
+        }
+    };
+
+    private string sablonSelectat = SablonGol;
     private readonly ProiectFormDto model = new();
 
     private async Task Salveaza()
     {
         var proiectId = await ProiectService.CreateAsync(model);
 
+        await CreeazaTaskuriDinSablonAsync(proiectId);
+
         NavigationManager.NavigateTo($"proiecte/{proiectId}");
+    }
+
+    private async Task CreeazaTaskuriDinSablonAsync(Guid proiectId)
+    {
+        var taskuriSablon = Sabloane[sablonSelectat];
+        if (taskuriSablon.Count == 0)
+        {
+            return;
+        }
+
+        var idTaskuriCreate = new List<Guid>();
+
+        foreach (var t in taskuriSablon)
+        {
+            var taskId = await TaskItemService.CreateAsync(proiectId, new TaskItemFormDto
+            {
+                Titlu = t.Titlu,
+                DataInceput = model.DataInceput.AddDays(t.OffsetInceput),
+                DataScadenta = model.DataInceput.AddDays(t.OffsetScadenta),
+                EsteMilestone = t.EsteMilestone
+            });
+            idTaskuriCreate.Add(taskId);
+        }
+
+        for (var i = 0; i < taskuriSablon.Count; i++)
+        {
+            if (taskuriSablon[i].DependeDeAnterior && i > 0)
+            {
+                await TaskItemService.AddDependencyAsync(
+                    idTaskuriCreate[i - 1], idTaskuriCreate[i], TipDependentaTask.FinishToStart, 0);
+            }
+        }
     }
 }

@@ -1,6 +1,9 @@
 @page "/proiecte/{ProiectId:guid}"
 @rendermode InteractiveServer
 
+@using System.Globalization
+@using System.Text
+@using CsvHelper
 @using ProiectLicenta.Application.Proiecte
 @using ProiectLicenta.Application.Taskuri
 @using ProiectLicenta.Application.Utilizatori
@@ -8,6 +11,7 @@
 
 @inject IProiectService ProiectService
 @inject ITaskItemService TaskItemService
+@inject IJSRuntime JS
 
 <PageTitle>@(proiect?.Nume ?? "Proiect")</PageTitle>
 
@@ -27,6 +31,7 @@ else
             <p class="text-muted mb-0">@proiect.Descriere</p>
         </div>
         <div class="d-flex gap-2">
+            <a class="btn btn-outline-primary" href="proiecte/@ProiectId/board">Board Kanban</a>
             <a class="btn btn-outline-primary" href="proiecte/@ProiectId/gantt">Diagramă Gantt</a>
             <a class="btn btn-outline-primary" href="proiecte/@ProiectId/costuri">Costuri</a>
             @if (proiect.RolCurent == RolProiectTip.Owner)
@@ -35,6 +40,13 @@ else
             }
         </div>
     </div>
+
+    @if (proiect.Status == StatusProiect.Finalizat && proiect.FinalizatAutomat)
+    {
+        <div class="alert alert-success py-2">
+            Proiectul a fost marcat automat ca <strong>Finalizat</strong>, pentru că toate taskurile sunt complete.
+        </div>
+    }
 
     <div class="row mb-4">
         <div class="col-auto"><span class="badge bg-primary">@proiect.Status.LaEticheta()</span></div>
@@ -45,10 +57,16 @@ else
 
     <div id="taskuri-lista" class="d-flex justify-content-between align-items-center mb-2">
         <h3>Taskuri</h3>
-        @if (proiect.RolCurent is RolProiectTip.Owner or RolProiectTip.Contributor)
-        {
-            <a class="btn btn-primary btn-sm" href="proiecte/@ProiectId/taskuri/nou">+ Task nou</a>
-        }
+        <div class="d-flex gap-2">
+            @if (taskuri is { Count: > 0 })
+            {
+                <button class="btn btn-outline-secondary btn-sm" @onclick="ExportaCsvAsync">Exportă CSV</button>
+            }
+            @if (proiect.RolCurent is RolProiectTip.Owner or RolProiectTip.Contributor)
+            {
+                <a class="btn btn-primary btn-sm" href="proiecte/@ProiectId/taskuri/nou">+ Task nou</a>
+            }
+        </div>
     </div>
 
     @if (taskuri is null || taskuri.Count == 0)
@@ -57,6 +75,46 @@ else
     }
     else
     {
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <select class="form-select form-select-sm w-auto" @bind="filtruStatusText">
+                <option value="">Toate statusurile</option>
+                @foreach (var s in Enum.GetValues<StatusTask>())
+                {
+                    <option value="@s">@s.LaEticheta()</option>
+                }
+            </select>
+            <select class="form-select form-select-sm w-auto" @bind="filtruPrioritateText">
+                <option value="">Toate prioritățile</option>
+                @foreach (var p in Enum.GetValues<Prioritate>())
+                {
+                    <option value="@p">@p.LaEticheta()</option>
+                }
+            </select>
+            <select class="form-select form-select-sm w-auto" @bind="filtruAsignatText">
+                <option value="">Toți asignații</option>
+                <option value="neasignat">Neasignat</option>
+                @foreach (var m in membriPentruFiltru)
+                {
+                    <option value="@m.UtilizatorId">@m.NumeComplet</option>
+                }
+            </select>
+            <select class="form-select form-select-sm w-auto" @bind="filtruTermen">
+                <option value="toate">Orice termen</option>
+                <option value="intarziate">Întârziate</option>
+                <option value="urmatoarele7">Următoarele 7 zile</option>
+            </select>
+            @if (ExistaFiltreActive)
+            {
+                <button class="btn btn-sm btn-outline-secondary" @onclick="ResetFiltre">Resetează filtre</button>
+            }
+        </div>
+
+        @if (taskuriFiltrate.Count == 0)
+        {
+            <p class="text-muted">Niciun task nu corespunde filtrelor alese.</p>
+        }
+        else
+        {
         <div class="lin-card fade-in">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
@@ -64,13 +122,14 @@ else
                         <tr>
                             <th>Titlu</th>
                             <th>Status</th>
-                            <th>Termen</th>
-                            <th>% Finalizare</th>
+                            <th class="sortable-header" style="cursor:pointer" @onclick='() => SorteazaDupa("prioritate")'>Prioritate@(SageataSortare("prioritate"))</th>
+                            <th class="sortable-header" style="cursor:pointer" @onclick='() => SorteazaDupa("termen")'>Termen@(SageataSortare("termen"))</th>
+                            <th class="sortable-header" style="cursor:pointer" @onclick='() => SorteazaDupa("procent")'>% Finalizare@(SageataSortare("procent"))</th>
                             <th>Asignat</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var t in taskuri)
+                        @foreach (var t in taskuriFiltrate)
                         {
                             <tr class="lin-row-hover" style="cursor:pointer" @onclick="() => NavigheazaLaTask(t.Id)">
                                 <td>
@@ -81,6 +140,7 @@ else
                                     @t.Titlu
                                 </td>
                                 <td>@t.Status.LaEticheta()</td>
+                                <td>@t.Prioritate.LaEticheta()</td>
                                 <td>@t.DataScadenta.ToString("dd.MM.yyyy")</td>
                                 <td style="min-width:140px;">
                                     <div class="task-progress-track" title="@t.ProcentFinalizare%">
@@ -95,6 +155,7 @@ else
                 </table>
             </div>
         </div>
+        }
     }
 
     @if (proiect.RolCurent == RolProiectTip.Owner)
@@ -192,10 +253,124 @@ else
     private List<TaskItemDto>? taskuri;
 
     private List<MembruEchipaDto> membriEchipa = new();
+    private List<MembruEchipaDto> membriPentruFiltru = new();
     private List<UtilizatorDto> utilizatoriDisponibili = new();
     private string noulUtilizatorIdText = "";
     private RolProiectTip noulRol = RolProiectTip.Viewer;
     private string? eroareMembru;
+
+    private string filtruStatusText = "";
+    private string filtruPrioritateText = "";
+    private string filtruAsignatText = "";
+    private string filtruTermen = "toate";
+
+    private bool ExistaFiltreActive =>
+        filtruStatusText != "" || filtruPrioritateText != "" || filtruAsignatText != "" || filtruTermen != "toate";
+
+    private string sortColumn = "";
+    private bool sortAscending = true;
+
+    private List<TaskItemDto> taskuriFiltrate => SorteazaTaskuri(AplicaFiltre(taskuri ?? new List<TaskItemDto>()));
+
+    private void SorteazaDupa(string coloana)
+    {
+        if (sortColumn == coloana)
+        {
+            sortAscending = !sortAscending;
+        }
+        else
+        {
+            sortColumn = coloana;
+            sortAscending = true;
+        }
+    }
+
+    private string SageataSortare(string coloana)
+        => sortColumn != coloana ? "" : (sortAscending ? " ▲" : " ▼");
+
+    private List<TaskItemDto> SorteazaTaskuri(List<TaskItemDto> sursa) => sortColumn switch
+    {
+        "prioritate" => (sortAscending ? sursa.OrderBy(t => t.Prioritate) : sursa.OrderByDescending(t => t.Prioritate)).ToList(),
+        "termen" => (sortAscending ? sursa.OrderBy(t => t.DataScadenta) : sursa.OrderByDescending(t => t.DataScadenta)).ToList(),
+        "procent" => (sortAscending ? sursa.OrderBy(t => t.ProcentFinalizare) : sursa.OrderByDescending(t => t.ProcentFinalizare)).ToList(),
+        _ => sursa
+    };
+
+    private List<TaskItemDto> AplicaFiltre(List<TaskItemDto> sursa)
+    {
+        IEnumerable<TaskItemDto> rezultat = sursa;
+
+        if (Enum.TryParse<StatusTask>(filtruStatusText, out var status))
+        {
+            rezultat = rezultat.Where(t => t.Status == status);
+        }
+
+        if (Enum.TryParse<Prioritate>(filtruPrioritateText, out var prioritate))
+        {
+            rezultat = rezultat.Where(t => t.Prioritate == prioritate);
+        }
+
+        if (filtruAsignatText == "neasignat")
+        {
+            rezultat = rezultat.Where(t => t.AsignatUtilizatorId is null);
+        }
+        else if (Guid.TryParse(filtruAsignatText, out var asignatId))
+        {
+            rezultat = rezultat.Where(t => t.AsignatUtilizatorId == asignatId);
+        }
+
+        var azi = DateTime.Today;
+        rezultat = filtruTermen switch
+        {
+            "intarziate" => rezultat.Where(t => t.DataScadenta.Date < azi && t.Status != StatusTask.Finalizat),
+            "urmatoarele7" => rezultat.Where(t => t.DataScadenta.Date >= azi && t.DataScadenta.Date <= azi.AddDays(7)),
+            _ => rezultat
+        };
+
+        return rezultat.ToList();
+    }
+
+    private void ResetFiltre()
+    {
+        filtruStatusText = "";
+        filtruPrioritateText = "";
+        filtruAsignatText = "";
+        filtruTermen = "toate";
+    }
+
+    // Exportă exact lista curentă afișată (deja filtrată + sortată client-side), nu o
+    // interogare separată — "lista curentă" înseamnă ce vede userul pe ecran în acel
+    // moment. UTF8Encoding(true) scrie BOM-ul necesar ca Excel să recunoască diacriticele
+    // corect, altfel le-ar interpreta greșit ca ANSI/Windows-1252.
+    private async Task ExportaCsvAsync()
+    {
+        using var memoryStream = new MemoryStream();
+        await using (var writer = new StreamWriter(memoryStream, new UTF8Encoding(true), leaveOpen: true))
+        await using (var csv = new CsvWriter(writer, CultureInfo.InvariantCulture))
+        {
+            csv.WriteField("Titlu");
+            csv.WriteField("Status");
+            csv.WriteField("Prioritate");
+            csv.WriteField("Termen");
+            csv.WriteField("Asignat");
+            csv.WriteField("% Finalizare");
+            await csv.NextRecordAsync();
+
+            foreach (var t in taskuriFiltrate)
+            {
+                csv.WriteField(t.Titlu);
+                csv.WriteField(t.Status.LaEticheta());
+                csv.WriteField(t.Prioritate.LaEticheta());
+                csv.WriteField(t.DataScadenta.ToString("dd.MM.yyyy"));
+                csv.WriteField(t.AsignatNumeComplet ?? "");
+                csv.WriteField(t.ProcentFinalizare);
+                await csv.NextRecordAsync();
+            }
+        }
+
+        var numeFisier = $"taskuri-{proiect?.Nume}-{DateTime.Now:yyyy-MM-dd}.csv";
+        await JS.InvokeVoidAsync("dashboardInterop.downloadFile", numeFisier, memoryStream.ToArray(), "text/csv");
+    }
 
     // Crescut la fiecare reîncărcare a echipei, folosit în @key pe <tr> — forțează Blazor
     // să recreeze <select>-urile de rol de la zero, nu doar să le facă diff. Fără asta,
@@ -226,6 +401,11 @@ else
         // "ProiectViewer": ai acces dacă ai orice rol asignat).
         proiect = await ProiectService.GetByIdAsync(ProiectId);
         taskuri = proiect is null ? null : await TaskItemService.GetTaskuriByProiectAsync(ProiectId);
+
+        // Pentru dropdown-ul de filtru "Asignat" — orice rol poate vedea membrii
+        // proiectului (informație de citire), nu doar Owner-ul (spre deosebire de
+        // secțiunea "Membri echipă" de mai jos, care rămâne exclusiv Owner).
+        membriPentruFiltru = proiect is null ? new() : await ProiectService.GetMembriEchipaAsync(ProiectId);
 
         if (proiect is not null && proiect.RolCurent == RolProiectTip.Owner)
         {

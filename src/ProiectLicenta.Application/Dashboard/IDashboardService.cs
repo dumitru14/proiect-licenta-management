@@ -5,4 +5,7 @@ public interface IDashboardService
 {
     /// <summary>Agregă date din toate proiectele la care userul curent are acces.</summary>
     Task<DashboardDto> GetDashboardAsync();
+
+    /// <summary>Randează același dashboard ca raport PDF (cifre-cheie, grafice statice, tabele).</summary>
+    Task<byte[]> GenereazaRaportPdfAsync();
 }

@@ -18,10 +18,12 @@ public class AlertaGenerationService : IAlertaGenerationService
     private const int ZilePragTermenApropiat = 7;
 
     private readonly AppDbContext _context;
+    private readonly IAlertaNotifier _alertaNotifier;
 
-    public AlertaGenerationService(AppDbContext context)
+    public AlertaGenerationService(AppDbContext context, IAlertaNotifier alertaNotifier)
     {
         _context = context;
+        _alertaNotifier = alertaNotifier;
     }
 
     public async Task GenereazaAlerteAsync(CancellationToken cancellationToken = default)
@@ -35,6 +37,23 @@ public class AlertaGenerationService : IAlertaGenerationService
         {
             _context.Alerte.AddRange(alerteNoi);
             await _context.SaveChangesAsync(cancellationToken);
+
+            // Notificare live: dacă userul vizat are un circuit Blazor activ chiar acum,
+            // primește alerta instant (toast + badge), fără să aștepte reîncărcarea
+            // paginii /alerte sau următoarea rulare a job-ului.
+            foreach (var alerta in alerteNoi)
+            {
+                await _alertaNotifier.NotificaAsync(alerta.UtilizatorId, new AlertaDto
+                {
+                    Id = alerta.Id,
+                    Mesaj = alerta.Mesaj,
+                    TipAlerta = alerta.TipAlerta,
+                    EsteCitita = false,
+                    DataDeclansare = alerta.DataDeclansare,
+                    ProiectId = alerta.ProiectId,
+                    TaskItemId = alerta.TaskItemId
+                });
+            }
         }
     }
 
