@@ -18,13 +18,18 @@
     </AuthorizeView>
 </div>
 
+<div class="btn-group mb-3" role="group">
+    <button type="button" class="btn btn-sm @(!doarArhivate ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SchimbaTabAsync(false)">Active</button>
+    <button type="button" class="btn btn-sm @(doarArhivate ? "btn-primary" : "btn-outline-secondary")" @onclick="() => SchimbaTabAsync(true)">Arhivate</button>
+</div>
+
 @if (proiecte is null)
 {
     <p><em>Se încarcă...</em></p>
 }
 else if (proiecte.Count == 0)
 {
-    <p class="text-muted">Nu ai acces la niciun proiect încă.</p>
+    <p class="text-muted">@(doarArhivate ? "Niciun proiect arhivat." : "Nu ai acces la niciun proiect activ încă.")</p>
 }
 else
 {
@@ -59,12 +64,19 @@ else
 
 @code {
     private List<ProiectListItemDto>? proiecte;
+    private bool doarArhivate;
     private string sortColumn = "";
     private bool sortAscending = true;
 
     protected override async Task OnInitializedAsync()
     {
-        proiecte = await ProiectService.GetProiecteAccesibileAsync();
+        proiecte = await ProiectService.GetProiecteAccesibileAsync(doarArhivate);
+    }
+
+    private async Task SchimbaTabAsync(bool arhivate)
+    {
+        doarArhivate = arhivate;
+        proiecte = await ProiectService.GetProiecteAccesibileAsync(doarArhivate);
     }
 
     private List<ProiectListItemDto> ProiecteSortate

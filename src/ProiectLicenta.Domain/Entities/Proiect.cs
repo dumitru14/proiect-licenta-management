@@ -33,6 +33,13 @@ public class Proiect : BaseEntity, ITenantEntity
 
     public decimal BugetPlanificat { get; set; }
 
+    /// <summary>
+    /// Arhivare — distinctă de EsteSters (soft-delete). Un proiect arhivat rămâne complet
+    /// funcțional și accesibil (taskuri, Board, Gantt, costuri, istoric — toate neschimbate),
+    /// doar ascuns din lista principală/Dashboard, ca să nu aglomereze vederea implicită.
+    /// </summary>
+    public bool EsteArhivat { get; set; }
+
     public ICollection<TaskItem> Taskuri { get; set; } = new List<TaskItem>();
     public ICollection<RolProiect> RoluriProiect { get; set; } = new List<RolProiect>();
     public ICollection<CheltuialaProiect> Cheltuieli { get; set; } = new List<CheltuialaProiect>();

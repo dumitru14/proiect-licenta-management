@@ -11,6 +11,8 @@ public class ProiectListItemDto
     public Prioritate Prioritate { get; set; }
     public DateTime DataFinalizarePlanificata { get; set; }
 
+    public bool EsteArhivat { get; set; }
+
     /// <summary>Rolul utilizatorului curent pe acest proiect — determină ce butoane apar în UI.</summary>
     public RolProiectTip RolCurent { get; set; }
 }

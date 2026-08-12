@@ -31,15 +31,20 @@ public class DashboardService : IDashboardService
         var azi = DateTime.UtcNow.Date;
         var pragTermenApropiat = azi.AddDays(ZilePragTermenApropiat);
 
-        var proiecteIdAccesibile = await _context.RoluriProiect
+        var proiecteIdAccesibileToate = await _context.RoluriProiect
             .Where(r => r.UtilizatorId == userId)
             .Select(r => r.ProiectId)
             .ToListAsync();
 
+        // Proiectele arhivate nu intră în niciun calcul de Dashboard (nici măcar indirect,
+        // prin taskurile/cheltuielile lor) — de-aia recalculăm lista de id-uri accesibile
+        // DUPĂ ce excludem arhivatele, în loc să filtrăm doar rândul "proiecte" de mai jos.
         var proiecte = await _context.Proiecte
-            .Where(p => proiecteIdAccesibile.Contains(p.Id))
+            .Where(p => proiecteIdAccesibileToate.Contains(p.Id) && !p.EsteArhivat)
             .Select(p => new { p.Id, p.Nume, p.Status, p.BugetPlanificat, p.CreatedAt })
             .ToListAsync();
+
+        var proiecteIdAccesibile = proiecte.Select(p => p.Id).ToList();
 
         var taskuri = await _context.Taskuri
             .Where(t => proiecteIdAccesibile.Contains(t.ProiectId))

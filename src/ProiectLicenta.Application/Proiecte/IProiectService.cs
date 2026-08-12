@@ -13,8 +13,12 @@ namespace ProiectLicenta.Application.Proiecte;
 /// </summary>
 public interface IProiectService
 {
-    /// <summary>Proiectele pe care userul curent are (indirect, prin RolProiect) vreun rol asignat.</summary>
-    Task<List<ProiectListItemDto>> GetProiecteAccesibileAsync();
+    /// <summary>
+    /// Proiectele pe care userul curent are (indirect, prin RolProiect) vreun rol asignat.
+    /// Implicit exclude proiectele arhivate (vederea principală) — <paramref name="doarArhivate"/>
+    /// inversează filtrul, pt. tab-ul "Arhivate".
+    /// </summary>
+    Task<List<ProiectListItemDto>> GetProiecteAccesibileAsync(bool doarArhivate = false);
 
     Task<ProiectDto?> GetByIdAsync(Guid proiectId);
 
@@ -24,6 +28,15 @@ public interface IProiectService
     Task UpdateAsync(Guid proiectId, ProiectFormDto dto);
 
     Task SoftDeleteAsync(Guid proiectId);
+
+    /// <summary>
+    /// Ascunde proiectul din vederea principală/Dashboard, fără să-l șteargă — rămâne
+    /// complet funcțional. Verifică server-side că apelantul e Owner pe acest proiect.
+    /// </summary>
+    Task<(bool Succes, string? Eroare)> ArhiveazaAsync(Guid proiectId);
+
+    /// <summary>Readuce proiectul în vederea principală. Verifică server-side că apelantul e Owner.</summary>
+    Task<(bool Succes, string? Eroare)> DezarhiveazaAsync(Guid proiectId);
 
     /// <summary>
     /// Gestionarea echipei (RolProiect) pt. un proiect existent. Nu verifică singură

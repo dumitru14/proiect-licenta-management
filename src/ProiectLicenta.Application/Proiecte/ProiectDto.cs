@@ -15,5 +15,6 @@ public class ProiectDto
     public bool FinalizatAutomat { get; set; }
     public Prioritate Prioritate { get; set; }
     public decimal BugetPlanificat { get; set; }
+    public bool EsteArhivat { get; set; }
     public RolProiectTip RolCurent { get; set; }
 }

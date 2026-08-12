@@ -19,7 +19,7 @@ public class ProiectService : IProiectService
         _currentUserContext = currentUserContext;
     }
 
-    public async Task<List<ProiectListItemDto>> GetProiecteAccesibileAsync()
+    public async Task<List<ProiectListItemDto>> GetProiecteAccesibileAsync(bool doarArhivate = false)
     {
         await _currentUserContext.AsigureazaInitializareAsync();
         var userId = _currentUserContext.UserId!.Value;
@@ -27,7 +27,7 @@ public class ProiectService : IProiectService
         // RoluriProiect are deja filtrul global de tenant+soft-delete aplicat — un user
         // nu poate avea niciodată aici un rând dintr-un alt tenant.
         return await _context.RoluriProiect
-            .Where(r => r.UtilizatorId == userId)
+            .Where(r => r.UtilizatorId == userId && r.Proiect.EsteArhivat == doarArhivate)
             .OrderBy(r => r.Proiect.Nume)
             .Select(r => new ProiectListItemDto
             {
@@ -36,6 +36,7 @@ public class ProiectService : IProiectService
                 Status = r.Proiect.Status,
                 Prioritate = r.Proiect.Prioritate,
                 DataFinalizarePlanificata = r.Proiect.DataFinalizarePlanificata,
+                EsteArhivat = r.Proiect.EsteArhivat,
                 RolCurent = r.Rol
             })
             .ToListAsync();
@@ -73,6 +74,7 @@ public class ProiectService : IProiectService
             FinalizatAutomat = proiect.FinalizatAutomat,
             Prioritate = proiect.Prioritate,
             BugetPlanificat = proiect.BugetPlanificat,
+            EsteArhivat = proiect.EsteArhivat,
             RolCurent = rolProiect.Rol
         };
     }
@@ -157,6 +159,40 @@ public class ProiectService : IProiectService
         proiect.ModifiedBy = stersDe;
 
         await _context.SaveChangesAsync();
+    }
+
+    public async Task<(bool Succes, string? Eroare)> ArhiveazaAsync(Guid proiectId)
+        => await SeteazaArhivareAsync(proiectId, arhivat: true);
+
+    public async Task<(bool Succes, string? Eroare)> DezarhiveazaAsync(Guid proiectId)
+        => await SeteazaArhivareAsync(proiectId, arhivat: false);
+
+    private async Task<(bool Succes, string? Eroare)> SeteazaArhivareAsync(Guid proiectId, bool arhivat)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var userId = _currentUserContext.UserId!.Value;
+
+        // Verificare server-side, nu doar ascunderea butonului în UI — doar Owner-ul
+        // acestui proiect poate (dez)arhiva.
+        var esteOwner = await _context.RoluriProiect.AnyAsync(r =>
+            r.ProiectId == proiectId && r.UtilizatorId == userId && r.Rol == RolProiectTip.Owner);
+        if (!esteOwner)
+        {
+            return (false, "Doar Owner-ul proiectului poate schimba starea de arhivare.");
+        }
+
+        var proiect = await _context.Proiecte.FirstOrDefaultAsync(p => p.Id == proiectId);
+        if (proiect is null)
+        {
+            return (false, "Proiectul nu a fost găsit.");
+        }
+
+        proiect.EsteArhivat = arhivat;
+        proiect.UpdatedAt = DateTime.UtcNow;
+        proiect.ModifiedBy = userId;
+
+        await _context.SaveChangesAsync();
+        return (true, null);
     }
 
     public async Task<List<MembruEchipaDto>> GetMembriEchipaAsync(Guid proiectId)

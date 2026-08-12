@@ -593,6 +593,9 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.Property<string>("Descriere")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("EsteArhivat")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("EsteSters")
                         .HasColumnType("bit");
 
