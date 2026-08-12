@@ -1,0 +1,102 @@
+@page "/cont/uita-parola"
+@attribute [AllowAnonymous]
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using ProiectLicenta.Domain.Entities
+
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager NavigationManager
+
+<PageTitle>Am uitat parola</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-lg-5">
+        <h1 class="mb-4">Am uitat parola</h1>
+
+        @if (mesajTrimis)
+        {
+            <div class="alert alert-success">
+                Dacă adresa <strong>@emailTrimis</strong> există în sistem, vei primi instrucțiuni de resetare.
+            </div>
+
+            @if (linkResetare is not null)
+            {
+                <div class="lin-card fade-in mb-3 p-3">
+                    <p class="mb-2 text-muted">Nu avem server de email configurat — link-ul de resetare e afișat direct aici (ca la invitații), pentru ca îl poți trimite manual sau accesa direct:</p>
+                    <div class="input-group">
+                        <input type="text" class="form-control" readonly value="@linkResetare" />
+                        <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText('@linkResetare')">Copiază link</button>
+                    </div>
+                </div>
+            }
+
+            <a href="Account/Login" class="btn btn-link p-0">Înapoi la autentificare</a>
+        }
+        else
+        {
+            <p class="text-muted mb-3">Introdu adresa de email cu care ești înregistrat — dacă există un cont, primești un link pentru resetarea parolei.</p>
+
+            <EditForm EditContext="editContext" method="post" OnSubmit="TrimiteAsync" FormName="uita-parola">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <InputText @bind-Value="Input!.Email" class="form-control" autocomplete="username" placeholder="nume@exemplu.com" />
+                    <ValidationMessage For="() => Input.Email" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-primary">Trimite instrucțiuni</button>
+                <a href="Account/Login" class="btn btn-link">Renunță</a>
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromForm]
+    private InputModel? Input { get; set; }
+
+    private EditContext editContext = default!;
+    private bool mesajTrimis;
+    private string? emailTrimis;
+    private string? linkResetare;
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        editContext = new EditContext(Input);
+    }
+
+    private async Task TrimiteAsync()
+    {
+        if (!editContext.Validate())
+        {
+            return;
+        }
+
+        emailTrimis = Input!.Email.Trim();
+
+        // Nu dezvăluim dacă emailul există: mesajul afișat e mereu același, indiferent
+        // de rezultatul căutării de mai jos — doar link-ul (afișat în loc de email real,
+        // vezi InvitationService pt. același model) apare condiționat de existența contului.
+        var user = await UserManager.FindByEmailAsync(emailTrimis);
+        if (user is not null && !user.EsteSters)
+        {
+            var token = await UserManager.GeneratePasswordResetTokenAsync(user);
+            linkResetare = $"{NavigationManager.BaseUri}cont/reseteaza-parola" +
+                $"?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(token)}";
+        }
+
+        mesajTrimis = true;
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Emailul e obligatoriu.")]
+        [EmailAddress]
+        public string Email { get; set; } = "";
+    }
+}

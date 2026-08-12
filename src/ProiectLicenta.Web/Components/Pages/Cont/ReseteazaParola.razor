@@ -1,0 +1,121 @@
+@page "/cont/reseteaza-parola"
+@attribute [AllowAnonymous]
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using ProiectLicenta.Domain.Entities
+@using ProiectLicenta.Web.Components.Account
+
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Resetează parola</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-lg-5">
+        <h1 class="mb-4">Resetează parola</h1>
+
+        @if (string.IsNullOrEmpty(Email) || string.IsNullOrEmpty(Token))
+        {
+            <div class="alert alert-danger">Link de resetare invalid. Cere unul nou din pagina "Am uitat parola?".</div>
+        }
+        else if (parolaResetata)
+        {
+            <div class="alert alert-success">Parola a fost schimbată cu succes. Ești autentificat.</div>
+        }
+        else
+        {
+            @if (eroare is not null)
+            {
+                <div class="alert alert-danger">@eroare</div>
+            }
+
+            <EditForm EditContext="editContext" method="post" OnSubmit="ReseteazaAsync" FormName="reseteaza-parola">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="mb-3">
+                    <label class="form-label">Parolă nouă</label>
+                    <InputText type="password" @bind-Value="Input!.ParolaNoua" class="form-control" autocomplete="new-password" />
+                    <ValidationMessage For="() => Input.ParolaNoua" class="text-danger" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Confirmă parola nouă</label>
+                    <InputText type="password" @bind-Value="Input!.ConfirmaParola" class="form-control" autocomplete="new-password" />
+                    <ValidationMessage For="() => Input.ConfirmaParola" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-primary">Resetează parola</button>
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    private string? Email { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Token { get; set; }
+
+    [SupplyParameterFromForm]
+    private InputModel? Input { get; set; }
+
+    private EditContext editContext = default!;
+    private bool parolaResetata;
+    private string? eroare;
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        editContext = new EditContext(Input);
+    }
+
+    private async Task ReseteazaAsync()
+    {
+        eroare = null;
+
+        if (!editContext.Validate())
+        {
+            return;
+        }
+
+        var user = await UserManager.FindByEmailAsync(Email!);
+        if (user is null || user.EsteSters)
+        {
+            // Mesaj generic — la fel ca la cererea de resetare, nu confirmăm/infirmăm
+            // existența contului, doar spunem că link-ul (token-ul) nu mai e valid.
+            eroare = "Link-ul de resetare nu mai este valid. Cere unul nou.";
+            return;
+        }
+
+        var rezultat = await UserManager.ResetPasswordAsync(user, Token!, Input!.ParolaNoua);
+        if (!rezultat.Succeeded)
+        {
+            eroare = string.Join(" ", rezultat.Errors.Select(e => e.Description));
+            return;
+        }
+
+        // Ca la acceptarea invitației: deconectăm orice sesiune existentă (cineva putea
+        // fi deja autentificat cu alt cont pe acest browser) și autentificăm direct cu
+        // contul a cărui parolă tocmai a fost resetată — evită un pas suplimentar de login.
+        await SignInManager.SignOutAsync();
+        await SignInManager.SignInAsync(user, isPersistent: false);
+
+        parolaResetata = true;
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Parola nouă e obligatorie.")]
+        [DataType(DataType.Password)]
+        public string ParolaNoua { get; set; } = "";
+
+        [Required(ErrorMessage = "Confirmarea parolei e obligatorie.")]
+        [DataType(DataType.Password)]
+        [Compare(nameof(ParolaNoua), ErrorMessage = "Parolele nu coincid.")]
+        public string ConfirmaParola { get; set; } = "";
+    }
+}
