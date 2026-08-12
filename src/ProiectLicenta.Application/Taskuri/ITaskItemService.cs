@@ -11,7 +11,13 @@ public interface ITaskItemService
 
     Task<Guid> CreateAsync(Guid proiectId, TaskItemFormDto dto);
 
-    Task UpdateAsync(Guid taskId, TaskItemFormDto dto);
+    /// <summary>
+    /// Null = succes. Dacă dto.Status diferă de statusul curent, verifică server-side
+    /// că apelantul e asignat pe task sau Owner pe proiect — altfel întoarce eroare și
+    /// NU salvează nimic (nici celelalte câmpuri), ca userul să nu creadă că modificarea
+    /// parțială a reușit.
+    /// </summary>
+    Task<string?> UpdateAsync(Guid taskId, TaskItemFormDto dto);
 
     /// <summary>
     /// Actualizare punctuală a intervalului (folosită de drag/resize pe Gantt) — nu
@@ -21,13 +27,17 @@ public interface ITaskItemService
 
     /// <summary>
     /// Actualizare punctuală a statusului (folosită de drag&amp;drop pe Board-ul Kanban) —
-    /// nu atinge celelalte câmpuri, spre deosebire de UpdateAsync.
+    /// nu atinge celelalte câmpuri, spre deosebire de UpdateAsync. Null = succes; altfel
+    /// mesaj de eroare (apelant neasignat pe task și neOwner pe proiect).
     /// </summary>
-    Task ActualizeazaStatusAsync(Guid taskId, StatusTask statusNou);
+    Task<string?> ActualizeazaStatusAsync(Guid taskId, StatusTask statusNou);
+
+    /// <summary>True dacă apelantul curent e asignat pe task sau Owner pe proiectul taskului — condiția care deblochează editarea orei lucrate/statusului.</summary>
+    Task<bool> PoateModificaOreSauStatusAsync(Guid taskId);
 
     Task SoftDeleteAsync(Guid taskId);
 
-    /// <summary>Taskurile din același proiect, exceptând taskul curent — pentru dropdown-uri (părinte/dependențe).</summary>
+    /// <summary>Taskurile din același proiect, exceptând taskul curent — pentru dropdown-ul de dependențe.</summary>
     Task<List<(Guid Id, string Titlu)>> GetTaskuriPentruSelectieAsync(Guid proiectId, Guid excludeTaskId);
 
     Task<List<TaskDependencyDto>> GetDependenteAsync(Guid proiectId);

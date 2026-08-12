@@ -250,7 +250,7 @@ else
         return taskuri.Select(t => new
         {
             id = t.Id.ToString(),
-            name = t.Titlu + (t.EsteMilestone ? " (milestone)" : ""),
+            name = t.Titlu,
             start = t.DataInceput.ToString("yyyy-MM-dd"),
             end = t.DataScadenta.ToString("yyyy-MM-dd"),
             progress = t.ProcentFinalizare,

@@ -1,0 +1,139 @@
+@page "/proiecte/{ProiectId:guid}/invitatii/nou"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Invitatii
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Domain.Enums
+
+@inject IInvitationService InvitationService
+@inject IProiectService ProiectService
+@inject IAuthorizationService AuthorizationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>Invită membru</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (!poateInvita)
+{
+    <div class="alert alert-danger">Doar Owner-ul proiectului poate invita membri noi.</div>
+}
+else
+{
+    <h1>Invită membru — @proiect?.Nume</h1>
+
+    @if (linkInvitatie is not null)
+    {
+        <div class="alert alert-success col-lg-6">
+            <p class="mb-2">Invitație creată cu succes. Trimite acest link către <strong>@emailTrimis</strong>:</p>
+            <div class="input-group mb-2">
+                <input type="text" class="form-control" readonly value="@linkInvitatie" />
+                <button class="btn btn-outline-secondary" type="button" @onclick="CopiazaLink">Copiază link</button>
+            </div>
+            <a href="proiecte/@ProiectId" class="btn btn-link p-0">Înapoi la proiect</a>
+        </div>
+    }
+    else
+    {
+        @if (eroare is not null)
+        {
+            <div class="alert alert-danger col-lg-6">@eroare</div>
+        }
+
+        <EditForm Model="model" OnValidSubmit="Salveaza" FormName="invitatie-proiect" class="col-lg-6">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+
+            <div class="mb-3">
+                <label class="form-label">Email</label>
+                <InputText @bind-Value="model.Email" class="form-control" />
+                <ValidationMessage For="() => model.Email" class="text-danger" />
+            </div>
+
+            <div class="row">
+                <div class="col mb-3">
+                    <label class="form-label">Prenume</label>
+                    <InputText @bind-Value="model.Prenume" class="form-control" />
+                    <ValidationMessage For="() => model.Prenume" class="text-danger" />
+                </div>
+                <div class="col mb-3">
+                    <label class="form-label">Nume</label>
+                    <InputText @bind-Value="model.Nume" class="form-control" />
+                    <ValidationMessage For="() => model.Nume" class="text-danger" />
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Rol pe proiect</label>
+                <InputSelect @bind-Value="model.RolProiect" class="form-select">
+                    @foreach (var r in Enum.GetValues<RolProiectTip>())
+                    {
+                        <option value="@r">@r.LaEticheta()</option>
+                    }
+                </InputSelect>
+                <div class="form-text">Dacă alegi Owner, persoana invitată va putea la rândul ei invita alți membri pe acest proiect.</div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Trimite invitație</button>
+            <a href="proiecte/@ProiectId" class="btn btn-link">Renunță</a>
+        </EditForm>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid ProiectId { get; set; }
+
+    private bool seIncarca = true;
+    private bool poateInvita;
+    private ProiectDto? proiect;
+    private readonly InvitationProiectFormDto model = new();
+    private string? eroare;
+    private string? linkInvitatie;
+    private string? emailTrimis;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var rezultat = await AuthorizationService.AuthorizeAsync(
+            authState.User, ProiectId, PoliticiAutorizare.ProiectOwner);
+        poateInvita = rezultat.Succeeded;
+
+        if (poateInvita)
+        {
+            proiect = await ProiectService.GetByIdAsync(ProiectId);
+        }
+
+        seIncarca = false;
+    }
+
+    private async Task Salveaza()
+    {
+        eroare = null;
+
+        var (succes, token, mesajEroare) = await InvitationService.CreateForProiectAsync(ProiectId, model);
+        if (!succes)
+        {
+            eroare = mesajEroare;
+            return;
+        }
+
+        emailTrimis = model.Email;
+        linkInvitatie = $"{NavigationManager.BaseUri}invitatie/accepta?token={token}";
+    }
+
+    private async Task CopiazaLink()
+    {
+        if (linkInvitatie is not null)
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", linkInvitatie);
+        }
+    }
+}

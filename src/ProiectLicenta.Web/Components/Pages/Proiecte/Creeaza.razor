@@ -88,7 +88,7 @@
 
     /// <summary>Un item de șablon: titlu + interval (zile de la data de start a proiectului) +
     /// dacă depinde (Finish-to-Start) de taskul anterior din listă.</summary>
-    private record TaskSablon(string Titlu, int OffsetInceput, int OffsetScadenta, bool DependeDeAnterior, bool EsteMilestone = false);
+    private record TaskSablon(string Titlu, int OffsetInceput, int OffsetScadenta, bool DependeDeAnterior);
 
     // 2-3 șabloane fixe, definite în cod — suficient pentru a demonstra conceptul, fără
     // sistem de șabloane custom/salvabile de useri. Taskurile sunt înlănțuite
@@ -103,7 +103,7 @@
             new("Dezvoltare funcționalități", 1, 8, true),
             new("Code review", 8, 10, true),
             new("Testare QA", 10, 12, true),
-            new("Retro sprint", 12, 14, true, EsteMilestone: true)
+            new("Retro sprint", 12, 14, true)
         },
         ["Lansare produs"] = new()
         {
@@ -112,7 +112,7 @@
             new("Dezvoltare MVP", 15, 40, true),
             new("Testare QA", 40, 50, true),
             new("Pregătire materiale marketing", 30, 50, false),
-            new("Lansare oficială", 50, 51, true, EsteMilestone: true),
+            new("Lansare oficială", 50, 51, true),
             new("Monitorizare post-lansare", 51, 58, true)
         }
     };
@@ -145,8 +145,7 @@
             {
                 Titlu = t.Titlu,
                 DataInceput = model.DataInceput.AddDays(t.OffsetInceput),
-                DataScadenta = model.DataInceput.AddDays(t.OffsetScadenta),
-                EsteMilestone = t.EsteMilestone
+                DataScadenta = model.DataInceput.AddDays(t.OffsetScadenta)
             });
             idTaskuriCreate.Add(taskId);
         }

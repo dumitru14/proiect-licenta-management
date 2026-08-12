@@ -37,6 +37,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<TaskDependency> DependenteTaskuri => Set<TaskDependency>();
     public DbSet<Resursa> Resurse => Set<Resursa>();
     public DbSet<TaskResursa> TaskResurse => Set<TaskResursa>();
+    public DbSet<TaskAsignat> AsignatiTaskuri => Set<TaskAsignat>();
     public DbSet<WorkLog> WorkLogs => Set<WorkLog>();
     public DbSet<CheltuialaProiect> CheltuieliProiect => Set<CheltuialaProiect>();
     public DbSet<EvenimentCalendar> EvenimenteCalendar => Set<EvenimentCalendar>();

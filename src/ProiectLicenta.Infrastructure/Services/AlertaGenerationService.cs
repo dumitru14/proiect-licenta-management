@@ -63,17 +63,19 @@ public class AlertaGenerationService : IAlertaGenerationService
         var azi = DateTime.UtcNow.Date;
         var pragTermenApropiat = azi.AddDays(ZilePragTermenApropiat);
 
+        // Un task cu mai mulți asignați (TaskAsignat) generează câte o alertă candidată
+        // pt. fiecare asignat — SelectMany produce un rând per (task, asignat).
         var taskuri = await _context.Taskuri
             .IgnoreQueryFilters()
-            .Where(t => !t.EsteSters && t.AsignatUtilizatorId != null && t.Status != StatusTask.Finalizat)
-            .Select(t => new
+            .Where(t => !t.EsteSters && t.Status != StatusTask.Finalizat)
+            .SelectMany(t => t.Asignati, (t, a) => new
             {
                 t.Id,
                 t.TenantId,
                 t.ProiectId,
                 t.Titlu,
                 t.DataScadenta,
-                AsignatUtilizatorId = t.AsignatUtilizatorId!.Value
+                AsignatUtilizatorId = a.UtilizatorId
             })
             .ToListAsync(cancellationToken);
 

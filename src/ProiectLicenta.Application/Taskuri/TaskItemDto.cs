@@ -6,8 +6,6 @@ public class TaskItemDto
 {
     public Guid Id { get; set; }
     public Guid ProiectId { get; set; }
-    public Guid? ParentTaskId { get; set; }
-    public string? ParentTaskTitlu { get; set; }
 
     public string Titlu { get; set; } = string.Empty;
     public string? Descriere { get; set; }
@@ -19,9 +17,11 @@ public class TaskItemDto
     public StatusTask Status { get; set; }
     public Prioritate Prioritate { get; set; }
     public int ProcentFinalizare { get; set; }
-    public bool EsteMilestone { get; set; }
     public decimal? OreEstimate { get; set; }
 
-    public Guid? AsignatUtilizatorId { get; set; }
-    public string? AsignatNumeComplet { get; set; }
+    public List<AsignatTaskDto> Asignati { get; set; } = new();
+
+    public string AsignatiNumeComplete => Asignati.Count == 0
+        ? "—"
+        : string.Join(", ", Asignati.Select(a => a.NumeComplet));
 }

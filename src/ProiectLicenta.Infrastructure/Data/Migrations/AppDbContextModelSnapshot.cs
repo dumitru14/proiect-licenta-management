@@ -780,6 +780,51 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.ToTable("Etichete");
                 });
 
+            modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskAsignat", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("EsteSters")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("TaskItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UtilizatorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UtilizatorId");
+
+                    b.HasIndex("TaskItemId", "UtilizatorId")
+                        .IsUnique();
+
+                    b.ToTable("AsignatiTaskuri");
+                });
+
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskAttachment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -948,9 +993,6 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("AsignatUtilizatorId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -969,9 +1011,6 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.Property<string>("Descriere")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool>("EsteMilestone")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("EsteSters")
                         .HasColumnType("bit");
 
@@ -981,9 +1020,6 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.Property<decimal?>("OreEstimate")
                         .HasPrecision(9, 2)
                         .HasColumnType("decimal(9,2)");
-
-                    b.Property<Guid?>("ParentTaskId")
-                        .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("Prioritate")
                         .HasColumnType("int");
@@ -1014,10 +1050,6 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("AsignatUtilizatorId");
-
-                    b.HasIndex("ParentTaskId");
 
                     b.HasIndex("ProiectId");
 
@@ -1406,6 +1438,25 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.Navigation("Utilizator");
                 });
 
+            modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskAsignat", b =>
+                {
+                    b.HasOne("ProiectLicenta.Domain.Entities.TaskItem", "TaskItem")
+                        .WithMany("Asignati")
+                        .HasForeignKey("TaskItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProiectLicenta.Domain.Entities.ApplicationUser", "Utilizator")
+                        .WithMany()
+                        .HasForeignKey("UtilizatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TaskItem");
+
+                    b.Navigation("Utilizator");
+                });
+
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskAttachment", b =>
                 {
                     b.HasOne("ProiectLicenta.Domain.Entities.ApplicationUser", "Utilizator")
@@ -1465,25 +1516,11 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskItem", b =>
                 {
-                    b.HasOne("ProiectLicenta.Domain.Entities.ApplicationUser", "AsignatUtilizator")
-                        .WithMany()
-                        .HasForeignKey("AsignatUtilizatorId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("ProiectLicenta.Domain.Entities.TaskItem", "ParentTask")
-                        .WithMany("Subtaskuri")
-                        .HasForeignKey("ParentTaskId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("ProiectLicenta.Domain.Entities.Proiect", "Proiect")
                         .WithMany("Taskuri")
                         .HasForeignKey("ProiectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.Navigation("AsignatUtilizator");
-
-                    b.Navigation("ParentTask");
 
                     b.Navigation("Proiect");
                 });
@@ -1568,6 +1605,8 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("ProiectLicenta.Domain.Entities.TaskItem", b =>
                 {
+                    b.Navigation("Asignati");
+
                     b.Navigation("Atasamente");
 
                     b.Navigation("Comentarii");
@@ -1579,8 +1618,6 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.Navigation("Etichete");
 
                     b.Navigation("ResurseAlocate");
-
-                    b.Navigation("Subtaskuri");
 
                     b.Navigation("WorkLogs");
                 });

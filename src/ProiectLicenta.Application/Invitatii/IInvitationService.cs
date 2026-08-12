@@ -19,6 +19,17 @@ public interface IInvitationService
     /// <summary>Creează invitația. Eroare dacă există deja un cont sau o invitație în așteptare pe acel email.</summary>
     Task<(bool Succes, string? Token, string? Eroare)> CreateAsync(InvitationFormDto dto);
 
+    /// <summary>
+    /// Creează o invitație din contextul unui proiect anume — apelabilă de orice
+    /// utilizator care e Owner pe acel proiect (nu doar TenantAdmin). Verifică server-side
+    /// că apelantul curent (din ICurrentUserContext) are într-adevăr rol de Owner în
+    /// RolProiect pe proiectId; altfel întoarce eroare. Regula e recursivă în mod natural:
+    /// orice utilizator care ajunge Owner pe proiect (prin acceptarea unei asemenea
+    /// invitații, sau adăugat direct din "Membri echipă") poate, la rândul lui, invita
+    /// alți membri pe același proiect.
+    /// </summary>
+    Task<(bool Succes, string? Token, string? Eroare)> CreateForProiectAsync(Guid proiectId, InvitationProiectFormDto dto);
+
     Task RevocaAsync(Guid invitationId);
 
     /// <summary>Null dacă tokenul nu există, invitația a expirat sau nu mai e în așteptare.</summary>

@@ -46,8 +46,6 @@ public class TaskItemService : ITaskItemService
             {
                 Id = t.Id,
                 ProiectId = t.ProiectId,
-                ParentTaskId = t.ParentTaskId,
-                ParentTaskTitlu = t.ParentTask != null ? t.ParentTask.Titlu : null,
                 Titlu = t.Titlu,
                 Descriere = t.Descriere,
                 DataInceput = t.DataInceput,
@@ -56,12 +54,12 @@ public class TaskItemService : ITaskItemService
                 Status = t.Status,
                 Prioritate = t.Prioritate,
                 ProcentFinalizare = t.ProcentFinalizare,
-                EsteMilestone = t.EsteMilestone,
                 OreEstimate = t.OreEstimate,
-                AsignatUtilizatorId = t.AsignatUtilizatorId,
-                AsignatNumeComplet = t.AsignatUtilizator != null
-                    ? t.AsignatUtilizator.Prenume + " " + t.AsignatUtilizator.Nume
-                    : null
+                Asignati = t.Asignati.Select(a => new AsignatTaskDto
+                {
+                    UtilizatorId = a.UtilizatorId,
+                    NumeComplet = a.Utilizator.Prenume + " " + a.Utilizator.Nume
+                }).ToList()
             })
             .ToListAsync();
     }
@@ -84,7 +82,6 @@ public class TaskItemService : ITaskItemService
         {
             TenantId = tenantId,
             ProiectId = proiectId,
-            ParentTaskId = dto.ParentTaskId,
             Titlu = dto.Titlu,
             Descriere = dto.Descriere,
             DataInceput = dto.DataInceput,
@@ -92,11 +89,20 @@ public class TaskItemService : ITaskItemService
             Status = dto.Status,
             Prioritate = dto.Prioritate,
             ProcentFinalizare = dto.ProcentFinalizare,
-            EsteMilestone = dto.EsteMilestone,
             OreEstimate = dto.OreEstimate,
-            AsignatUtilizatorId = dto.AsignatUtilizatorId,
             CreatedBy = creatorUserId
         };
+
+        foreach (var utilizatorId in dto.AsignatiIds.Distinct())
+        {
+            task.Asignati.Add(new TaskAsignat
+            {
+                TenantId = tenantId,
+                TaskItemId = task.Id,
+                UtilizatorId = utilizatorId,
+                CreatedBy = creatorUserId
+            });
+        }
 
         _context.Taskuri.Add(task);
         await _context.SaveChangesAsync();
@@ -108,18 +114,25 @@ public class TaskItemService : ITaskItemService
         return task.Id;
     }
 
-    public async Task UpdateAsync(Guid taskId, TaskItemFormDto dto)
+    public async Task<string?> UpdateAsync(Guid taskId, TaskItemFormDto dto)
     {
         await _currentUserContext.AsigureazaInitializareAsync();
         var modificatDe = _currentUserContext.UserId!.Value;
 
-        var task = await _context.Taskuri.FirstOrDefaultAsync(t => t.Id == taskId);
+        var task = await _context.Taskuri.Include(t => t.Asignati).FirstOrDefaultAsync(t => t.Id == taskId);
         if (task is null)
         {
-            return;
+            return "Taskul nu a fost găsit.";
         }
 
-        task.ParentTaskId = dto.ParentTaskId;
+        // Statusul se schimbă doar cu drept de asignat pe task sau Owner pe proiect —
+        // verificat ÎNAINTE de orice modificare, ca să nu salvăm parțial (celelalte
+        // câmpuri) când respingem schimbarea de status.
+        if (task.Status != dto.Status && !await PoateModificaOreSauStatusAsync(task.Id, task.ProiectId, modificatDe))
+        {
+            return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot schimba statusul.";
+        }
+
         task.Titlu = dto.Titlu;
         task.Descriere = dto.Descriere;
         task.DataInceput = dto.DataInceput;
@@ -127,11 +140,11 @@ public class TaskItemService : ITaskItemService
         task.Status = dto.Status;
         task.Prioritate = dto.Prioritate;
         task.ProcentFinalizare = ProcentImplicitPentruStatus(dto.Status) ?? dto.ProcentFinalizare;
-        task.EsteMilestone = dto.EsteMilestone;
         task.OreEstimate = dto.OreEstimate;
-        task.AsignatUtilizatorId = dto.AsignatUtilizatorId;
         task.UpdatedAt = DateTime.UtcNow;
         task.ModifiedBy = modificatDe;
+
+        SincronizeazaAsignati(task, dto.AsignatiIds, modificatDe);
 
         if (task.Status == StatusTask.Finalizat)
         {
@@ -140,6 +153,65 @@ public class TaskItemService : ITaskItemService
 
         await _context.SaveChangesAsync();
         await VerificaAutomatizareFinalizareAsync(task.ProiectId);
+        return null;
+    }
+
+    /// <summary>Aliniază TaskAsignat la lista nouă de id-uri: adaugă lipsă, șterge cele scoase.</summary>
+    private void SincronizeazaAsignati(TaskItem task, List<Guid> asignatiIdsNoi, Guid modificatDe)
+    {
+        var curenti = task.Asignati.Select(a => a.UtilizatorId).ToHashSet();
+        var noi = asignatiIdsNoi.ToHashSet();
+
+        foreach (var asignare in task.Asignati.Where(a => !noi.Contains(a.UtilizatorId)).ToList())
+        {
+            _context.AsignatiTaskuri.Remove(asignare);
+        }
+
+        foreach (var utilizatorId in noi.Except(curenti))
+        {
+            // _context.AsignatiTaskuri.Add(...), nu task.Asignati.Add(...): task e deja
+            // tracked (încărcat mai sus) — adăugarea doar prin colecția de navigare NU e
+            // detectată fiabil ca Added de EF Core (apare ca Modified, cu update pe un rând
+            // inexistent → DbUpdateConcurrencyException), la fel ca la TaskResursa (vezi
+            // ResursaService.AlocaResursaAsync, același model).
+            _context.AsignatiTaskuri.Add(new TaskAsignat
+            {
+                TenantId = task.TenantId,
+                TaskItemId = task.Id,
+                UtilizatorId = utilizatorId,
+                CreatedBy = modificatDe
+            });
+        }
+    }
+
+    /// <summary>
+    /// Condiția care deblochează editarea orei lucrate/statusului: apelantul e asignat pe
+    /// task, SAU e Owner pe proiectul taskului.
+    /// </summary>
+    private async Task<bool> PoateModificaOreSauStatusAsync(Guid taskId, Guid proiectId, Guid userId)
+    {
+        var esteAsignat = await _context.AsignatiTaskuri
+            .AnyAsync(a => a.TaskItemId == taskId && a.UtilizatorId == userId);
+        if (esteAsignat)
+        {
+            return true;
+        }
+
+        return await _context.RoluriProiect.AnyAsync(r =>
+            r.ProiectId == proiectId && r.UtilizatorId == userId && r.Rol == RolProiectTip.Owner);
+    }
+
+    public async Task<bool> PoateModificaOreSauStatusAsync(Guid taskId)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var userId = _currentUserContext.UserId!.Value;
+
+        var proiectId = await _context.Taskuri
+            .Where(t => t.Id == taskId)
+            .Select(t => t.ProiectId)
+            .FirstOrDefaultAsync();
+
+        return await PoateModificaOreSauStatusAsync(taskId, proiectId, userId);
     }
 
     public async Task<string?> ActualizeazaProgramareAsync(Guid taskId, DateTime dataInceput, DateTime dataScadenta)
@@ -167,7 +239,7 @@ public class TaskItemService : ITaskItemService
         return null;
     }
 
-    public async Task ActualizeazaStatusAsync(Guid taskId, StatusTask statusNou)
+    public async Task<string?> ActualizeazaStatusAsync(Guid taskId, StatusTask statusNou)
     {
         await _currentUserContext.AsigureazaInitializareAsync();
         var modificatDe = _currentUserContext.UserId!.Value;
@@ -175,7 +247,12 @@ public class TaskItemService : ITaskItemService
         var task = await _context.Taskuri.FirstOrDefaultAsync(t => t.Id == taskId);
         if (task is null)
         {
-            return;
+            return "Taskul nu a fost găsit.";
+        }
+
+        if (task.Status != statusNou && !await PoateModificaOreSauStatusAsync(taskId, task.ProiectId, modificatDe))
+        {
+            return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot schimba statusul.";
         }
 
         task.Status = statusNou;
@@ -195,6 +272,7 @@ public class TaskItemService : ITaskItemService
 
         await _context.SaveChangesAsync();
         await VerificaAutomatizareFinalizareAsync(task.ProiectId);
+        return null;
     }
 
     public async Task SoftDeleteAsync(Guid taskId)
@@ -341,30 +419,19 @@ public class TaskItemService : ITaskItemService
 
     private async Task<TaskItemDto> IncarcaDtoAsync(TaskItem task)
     {
-        string? parentTitlu = null;
-        if (task.ParentTaskId is not null)
-        {
-            parentTitlu = await _context.Taskuri
-                .Where(t => t.Id == task.ParentTaskId)
-                .Select(t => t.Titlu)
-                .FirstOrDefaultAsync();
-        }
-
-        string? asignatNume = null;
-        if (task.AsignatUtilizatorId is not null)
-        {
-            asignatNume = await _context.Users
-                .Where(u => u.Id == task.AsignatUtilizatorId)
-                .Select(u => u.Prenume + " " + u.Nume)
-                .FirstOrDefaultAsync();
-        }
+        var asignati = await _context.AsignatiTaskuri
+            .Where(a => a.TaskItemId == task.Id)
+            .Select(a => new AsignatTaskDto
+            {
+                UtilizatorId = a.UtilizatorId,
+                NumeComplet = a.Utilizator.Prenume + " " + a.Utilizator.Nume
+            })
+            .ToListAsync();
 
         return new TaskItemDto
         {
             Id = task.Id,
             ProiectId = task.ProiectId,
-            ParentTaskId = task.ParentTaskId,
-            ParentTaskTitlu = parentTitlu,
             Titlu = task.Titlu,
             Descriere = task.Descriere,
             DataInceput = task.DataInceput,
@@ -373,10 +440,8 @@ public class TaskItemService : ITaskItemService
             Status = task.Status,
             Prioritate = task.Prioritate,
             ProcentFinalizare = task.ProcentFinalizare,
-            EsteMilestone = task.EsteMilestone,
             OreEstimate = task.OreEstimate,
-            AsignatUtilizatorId = task.AsignatUtilizatorId,
-            AsignatNumeComplet = asignatNume
+            Asignati = asignati
         };
     }
 }

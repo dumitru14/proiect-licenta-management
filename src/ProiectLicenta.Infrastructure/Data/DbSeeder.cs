@@ -75,8 +75,7 @@ public static class DbSeeder
             DataScadenta = dataInceput.AddDays(7),
             Status = StatusTask.Finalizat,
             Prioritate = Prioritate.Ridicata,
-            ProcentFinalizare = 100,
-            AsignatUtilizatorId = pmAcme.Id
+            ProcentFinalizare = 100
         };
         var taskDesign = new TaskItem
         {
@@ -87,8 +86,7 @@ public static class DbSeeder
             DataScadenta = dataInceput.AddDays(21),
             Status = StatusTask.InLucru,
             Prioritate = Prioritate.Medie,
-            ProcentFinalizare = 40,
-            AsignatUtilizatorId = memberAcme.Id
+            ProcentFinalizare = 40
         };
         var taskDezvoltare = new TaskItem
         {
@@ -99,8 +97,7 @@ public static class DbSeeder
             DataScadenta = dataInceput.AddDays(45),
             Status = StatusTask.DeFacut,
             Prioritate = Prioritate.Medie,
-            ProcentFinalizare = 0,
-            AsignatUtilizatorId = memberAcme.Id
+            ProcentFinalizare = 0
         };
         var taskLansare = new TaskItem
         {
@@ -111,10 +108,14 @@ public static class DbSeeder
             DataScadenta = dataInceput.AddDays(46),
             Status = StatusTask.DeFacut,
             Prioritate = Prioritate.Critica,
-            EsteMilestone = true,
             ProcentFinalizare = 0
         };
         await context.Taskuri.AddRangeAsync(taskAnaliza, taskDesign, taskDezvoltare, taskLansare);
+
+        await context.AsignatiTaskuri.AddRangeAsync(
+            new TaskAsignat { TenantId = tenantAcme.Id, TaskItemId = taskAnaliza.Id, UtilizatorId = pmAcme.Id },
+            new TaskAsignat { TenantId = tenantAcme.Id, TaskItemId = taskDesign.Id, UtilizatorId = memberAcme.Id },
+            new TaskAsignat { TenantId = tenantAcme.Id, TaskItemId = taskDezvoltare.Id, UtilizatorId = memberAcme.Id });
 
         await context.DependenteTaskuri.AddRangeAsync(
             new TaskDependency { TenantId = tenantAcme.Id, PredecesorTaskId = taskAnaliza.Id, SuccesorTaskId = taskDesign.Id, TipDependenta = TipDependentaTask.FinishToStart },

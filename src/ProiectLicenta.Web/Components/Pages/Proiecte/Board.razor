@@ -4,6 +4,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 @using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Common.Interfaces
 @using ProiectLicenta.Application.Proiecte
 @using ProiectLicenta.Application.Taskuri
 @using ProiectLicenta.Domain.Enums
@@ -11,6 +12,7 @@
 @inject IProiectService ProiectService
 @inject ITaskItemService TaskItemService
 @inject IAuthorizationService AuthorizationService
+@inject ICurrentUserContext CurrentUserContext
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager NavigationManager
 
@@ -37,6 +39,10 @@ else
     @if (!poateEdita)
     {
         <div class="alert alert-info py-2">Ai doar drepturi de vizualizare (Viewer) — nu poți muta carduri.</div>
+    }
+    else if (!esteOwner)
+    {
+        <div class="alert alert-info py-2">Poți muta doar taskurile pe care ești asignat — restul necesită drept de Owner pe proiect.</div>
     }
 
     <div class="d-flex flex-wrap gap-2 mb-3">
@@ -81,22 +87,18 @@ else
                     @foreach (var t in TaskuriDinColoana(status))
                     {
                         <div class="kanban-card @(t.Id == draggedTaskId ? "kanban-card-dragging" : "")"
-                             draggable="@(poateEdita ? "true" : "false")"
-                             @ondragstart="() => OnDragStart(t.Id)"
+                             draggable="@(PoateMutaTask(t) ? "true" : "false")"
+                             @ondragstart="() => OnDragStart(t)"
                              @ondragend="() => draggedTaskId = null"
                              @onclick="() => NavigheazaLaTask(t.Id)">
                             <div class="kanban-card-title">
-                                @if (t.EsteMilestone)
-                                {
-                                    <span class="me-1" title="Milestone">🚩</span>
-                                }
                                 @t.Titlu
                             </div>
                             <div class="kanban-card-meta">
                                 <span class="badge @ClasaPrioritate(t.Prioritate)">@t.Prioritate.LaEticheta()</span>
                                 <span class="kanban-card-due">@t.DataScadenta.ToString("dd.MM.yyyy")</span>
                             </div>
-                            <div class="kanban-card-assignee">@(t.AsignatNumeComplet ?? "Neasignat")</div>
+                            <div class="kanban-card-assignee">@t.AsignatiNumeComplete</div>
                             <div class="kanban-card-progress">
                                 <div class="kanban-card-progress-track">
                                     <div class="kanban-card-progress-fill @ClasaProgres(t.ProcentFinalizare)" style="width:@t.ProcentFinalizare%;"></div>
@@ -126,7 +128,9 @@ else
 
     private bool seIncarca = true;
     private bool poateEdita;
+    private bool esteOwner;
     private bool seProceseazaMutare;
+    private Guid currentUserId;
     private ProiectDto? proiect;
     private List<TaskItemDto> taskuri = new();
     private List<MembruEchipaDto> membriPentruFiltru = new();
@@ -145,6 +149,13 @@ else
         var rezultatEditare = await AuthorizationService.AuthorizeAsync(
             authState.User, ProiectId, PoliticiAutorizare.ProiectContributor);
         poateEdita = rezultatEditare.Succeeded;
+
+        var rezultatOwner = await AuthorizationService.AuthorizeAsync(
+            authState.User, ProiectId, PoliticiAutorizare.ProiectOwner);
+        esteOwner = rezultatOwner.Succeeded;
+
+        await CurrentUserContext.AsigureazaInitializareAsync();
+        currentUserId = CurrentUserContext.UserId!.Value;
 
         proiect = await ProiectService.GetByIdAsync(ProiectId);
         if (proiect is not null)
@@ -174,11 +185,11 @@ else
 
         if (filtruAsignatText == "neasignat")
         {
-            rezultat = rezultat.Where(t => t.AsignatUtilizatorId is null);
+            rezultat = rezultat.Where(t => t.Asignati.Count == 0);
         }
         else if (Guid.TryParse(filtruAsignatText, out var asignatId))
         {
-            rezultat = rezultat.Where(t => t.AsignatUtilizatorId == asignatId);
+            rezultat = rezultat.Where(t => t.Asignati.Any(a => a.UtilizatorId == asignatId));
         }
 
         var azi = DateTime.Today;
@@ -195,23 +206,30 @@ else
     private List<TaskItemDto> TaskuriDinColoana(StatusTask status)
         => TaskuriFiltrate().Where(t => t.Status == status).ToList();
 
-    private void OnDragStart(Guid taskId)
+    // Owner-ul poate muta orice card; altfel doar taskurile pe care userul curent e
+    // asignat — aceeași regulă ca restricția de status din Taskuri/Editeaza.razor
+    // (vezi punctul 2 din cerință).
+    private bool PoateMutaTask(TaskItemDto t)
+        => poateEdita && (esteOwner || t.Asignati.Any(a => a.UtilizatorId == currentUserId));
+
+    private void OnDragStart(TaskItemDto task)
     {
-        if (!poateEdita)
+        if (!PoateMutaTask(task))
         {
             return;
         }
 
-        draggedTaskId = taskId;
+        draggedTaskId = task.Id;
     }
 
-    // Reautorizăm server-side (poateEdita e calculat o singură dată, la încărcare, din
-    // AuthorizationService — imun la manipulare client, spre deosebire de atributul
-    // draggable, care e doar un indiciu vizual) — un Viewer nu poate muta carduri chiar
-    // dacă ar reuși să declanșeze evenimentul de drop direct.
+    // Reautorizăm server-side (PoateMutaTask e calculat din date deja încărcate, imun la
+    // manipulare client, spre deosebire de atributul draggable, care e doar un indiciu
+    // vizual) — un card nepermis nu poate fi mutat chiar dacă cineva ar reuși să
+    // declanșeze evenimentul de drop direct. ActualizeazaStatusAsync reverifică oricum
+    // server-side, ca ultimă linie de apărare.
     private async Task OnDropAsync(StatusTask statusNou)
     {
-        if (!poateEdita || draggedTaskId is null || seProceseazaMutare)
+        if (draggedTaskId is null || seProceseazaMutare)
         {
             return;
         }
@@ -220,7 +238,7 @@ else
         draggedTaskId = null;
 
         var task = taskuri.FirstOrDefault(t => t.Id == taskId);
-        if (task is null || task.Status == statusNou)
+        if (task is null || task.Status == statusNou || !PoateMutaTask(task))
         {
             return;
         }

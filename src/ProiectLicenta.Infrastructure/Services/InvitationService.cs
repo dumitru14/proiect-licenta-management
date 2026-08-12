@@ -4,6 +4,7 @@ using ProiectLicenta.Application.Common.Interfaces;
 using ProiectLicenta.Application.Invitatii;
 using ProiectLicenta.Application.Proiecte;
 using ProiectLicenta.Domain.Common;
+using ProiectLicenta.Domain.Constants;
 using ProiectLicenta.Domain.Entities;
 using ProiectLicenta.Domain.Enums;
 using ProiectLicenta.Infrastructure.Data;
@@ -116,6 +117,37 @@ public class InvitationService : IInvitationService
 
         await _context.SaveChangesAsync();
         return (true, invitatie.Token, null);
+    }
+
+    public async Task<(bool Succes, string? Token, string? Eroare)> CreateForProiectAsync(
+        Guid proiectId, InvitationProiectFormDto dto)
+    {
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var apelantUserId = _currentUserContext.UserId!.Value;
+
+        // Verificare server-side a dreptului de Owner pe ACEST proiect — nu ne bazăm pe
+        // faptul că pagina ar fi ascuns butonul unui non-Owner. RoluriProiect are deja
+        // filtrul global de tenant, deci un Owner pe un proiect din alt tenant tot n-ar
+        // trece de-aici (rândul lui n-ar apărea niciodată în rezultat).
+        var esteOwnerPeProiect = await _context.RoluriProiect.AnyAsync(r =>
+            r.ProiectId == proiectId && r.UtilizatorId == apelantUserId && r.Rol == RolProiectTip.Owner);
+        if (!esteOwnerPeProiect)
+        {
+            return (false, null, "Doar Owner-ul proiectului poate invita membri noi.");
+        }
+
+        // Refolosim CreateAsync pt. validările comune (cont/invitație existentă pe email,
+        // proiect existent) — rolul global e mereu cel mai puțin privilegiat, Owner-ul de
+        // proiect nu poate acorda roluri globale (TenantAdmin/ProjectManager).
+        return await CreateAsync(new InvitationFormDto
+        {
+            Email = dto.Email,
+            Prenume = dto.Prenume,
+            Nume = dto.Nume,
+            RolGlobal = RoluriGlobale.TeamMember,
+            ProiectId = proiectId,
+            RolProiect = dto.RolProiect
+        });
     }
 
     public async Task RevocaAsync(Guid invitationId)

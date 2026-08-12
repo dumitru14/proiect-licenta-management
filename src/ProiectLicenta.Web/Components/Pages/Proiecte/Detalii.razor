@@ -132,13 +132,7 @@ else
                         @foreach (var t in taskuriFiltrate)
                         {
                             <tr class="lin-row-hover" style="cursor:pointer" @onclick="() => NavigheazaLaTask(t.Id)">
-                                <td>
-                                    @if (t.EsteMilestone)
-                                    {
-                                        <span class="me-1" title="Milestone">🚩</span>
-                                    }
-                                    @t.Titlu
-                                </td>
+                                <td>@t.Titlu</td>
                                 <td><span class="badge @ClasaStatus(t.Status)">@t.Status.LaEticheta()</span></td>
                                 <td>@t.Prioritate.LaEticheta()</td>
                                 <td>@t.DataScadenta.ToString("dd.MM.yyyy")</td>
@@ -148,7 +142,7 @@ else
                                         <span class="task-progress-label">@t.ProcentFinalizare%</span>
                                     </div>
                                 </td>
-                                <td>@(t.AsignatNumeComplet ?? "—")</td>
+                                <td>@t.AsignatiNumeComplete</td>
                             </tr>
                         }
                     </tbody>
@@ -161,7 +155,10 @@ else
     @if (proiect.RolCurent == RolProiectTip.Owner)
     {
         <hr class="my-4" />
-        <h3 class="mb-2">Membri echipă</h3>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h3 class="mb-0">Membri echipă</h3>
+            <a class="btn btn-outline-primary btn-sm" href="proiecte/@ProiectId/invitatii/nou">Invită membru</a>
+        </div>
 
         @if (eroareMembru is not null)
         {
@@ -312,11 +309,11 @@ else
 
         if (filtruAsignatText == "neasignat")
         {
-            rezultat = rezultat.Where(t => t.AsignatUtilizatorId is null);
+            rezultat = rezultat.Where(t => t.Asignati.Count == 0);
         }
         else if (Guid.TryParse(filtruAsignatText, out var asignatId))
         {
-            rezultat = rezultat.Where(t => t.AsignatUtilizatorId == asignatId);
+            rezultat = rezultat.Where(t => t.Asignati.Any(a => a.UtilizatorId == asignatId));
         }
 
         var azi = DateTime.Today;
@@ -362,7 +359,7 @@ else
                 csv.WriteField(t.Status.LaEticheta());
                 csv.WriteField(t.Prioritate.LaEticheta());
                 csv.WriteField(t.DataScadenta.ToString("dd.MM.yyyy"));
-                csv.WriteField(t.AsignatNumeComplet ?? "");
+                csv.WriteField(t.Asignati.Count == 0 ? "" : t.AsignatiNumeComplete);
                 csv.WriteField(t.ProcentFinalizare);
                 await csv.NextRecordAsync();
             }

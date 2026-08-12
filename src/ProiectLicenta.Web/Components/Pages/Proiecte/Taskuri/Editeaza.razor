@@ -5,16 +5,16 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using ProiectLicenta.Application.Authorization
 @using ProiectLicenta.Application.Common.Interfaces
+@using ProiectLicenta.Application.Proiecte
 @using ProiectLicenta.Application.Resurse
 @using ProiectLicenta.Application.Taskuri
-@using ProiectLicenta.Application.Utilizatori
 @using ProiectLicenta.Domain.Enums
 
 @inject ITaskItemService TaskItemService
 @inject ITaskCommentService TaskCommentService
 @inject IResursaService ResursaService
 @inject IWorkLogService WorkLogService
-@inject IUserDirectoryService UserDirectoryService
+@inject IProiectService ProiectService
 @inject IAuthorizationService AuthorizationService
 @inject ICurrentUserContext CurrentUserContext
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -36,6 +36,11 @@ else
     @if (!poateEdita)
     {
         <div class="alert alert-info">Ai doar drepturi de vizualizare (Viewer) pe acest proiect.</div>
+    }
+
+    @if (eroareSalvare is not null)
+    {
+        <div class="alert alert-warning py-2 col-lg-7">@eroareSalvare</div>
     }
 
     <EditForm Model="model" OnValidSubmit="Salveaza" FormName="editare-task" class="col-lg-7">
@@ -67,12 +72,16 @@ else
             <div class="row">
                 <div class="col mb-3">
                     <label class="form-label">Status</label>
-                    <InputSelect @bind-Value="model.Status" @bind-Value:after="ActualizeazaProcentDupaStatus" class="form-select">
+                    <InputSelect @bind-Value="model.Status" @bind-Value:after="ActualizeazaProcentDupaStatus" class="form-select" disabled="@(!poateModificaOreSauStatus)">
                         @foreach (var s in Enum.GetValues<StatusTask>())
                         {
                             <option value="@s">@s.LaEticheta()</option>
                         }
                     </InputSelect>
+                    @if (poateEdita && !poateModificaOreSauStatus)
+                    {
+                        <div class="form-text">Doar persoanele asignate pe acest task sau Owner-ul proiectului pot schimba statusul.</div>
+                    }
                 </div>
                 <div class="col mb-3">
                     <label class="form-label">Prioritate</label>
@@ -95,14 +104,14 @@ else
 
             <div class="row">
                 <div class="col mb-3">
-                    <label class="form-label">Asignat</label>
-                    <InputSelect @bind-Value="asignatIdText" class="form-select">
-                        <option value="">— neasignat —</option>
-                        @foreach (var u in utilizatori)
+                    <label class="form-label">Asignați</label>
+                    <InputSelect @bind-Value="asignatiSelectati" class="form-select" multiple size="4">
+                        @foreach (var m in membriProiect)
                         {
-                            <option value="@u.Id">@u.NumeComplet</option>
+                            <option value="@m.UtilizatorId">@m.NumeComplet</option>
                         }
                     </InputSelect>
+                    <div class="form-text">Ține Ctrl (sau Cmd) apăsat pentru a selecta mai mulți membri.</div>
                 </div>
                 <div class="col mb-3">
                     <label class="form-label">Ore estimate</label>
@@ -110,10 +119,6 @@ else
                 </div>
             </div>
 
-            <div class="form-check mb-3">
-                <InputCheckbox @bind-Value="model.EsteMilestone" class="form-check-input" id="esteMilestone" />
-                <label class="form-check-label" for="esteMilestone">Este milestone</label>
-            </div>
         </fieldset>
 
         @if (poateEdita)
@@ -286,7 +291,7 @@ else
                             <span class="text-muted"> (@w.Descriere)</span>
                         }
                     </span>
-                    @if (poateEdita)
+                    @if (poateModificaOreSauStatus)
                     {
                         <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeWorkLog(w.Id)">Șterge</button>
                     }
@@ -296,7 +301,17 @@ else
         <p class="col-lg-7 text-end fw-semibold">Total lucrat: @totalOreLucrate.ToString("0.##") h</p>
     }
 
-    @if (poateEdita)
+    @if (poateEdita && !poateModificaOreSauStatus)
+    {
+        <div class="alert alert-info py-2 col-lg-7">Doar persoanele asignate pe acest task sau Owner-ul proiectului pot loga ore.</div>
+    }
+
+    @if (eroareOreLucrate is not null)
+    {
+        <div class="alert alert-warning py-2 col-lg-7">@eroareOreLucrate</div>
+    }
+
+    @if (poateModificaOreSauStatus)
     {
         <div class="col-lg-7 lin-card p-3">
             <h6>Loghează ore</h6>
@@ -376,18 +391,22 @@ else
 
     private bool seIncarca = true;
     private bool poateEdita;
+    private bool poateModificaOreSauStatus;
+    private string? eroareSalvare;
     private TaskItemDto? task;
     private readonly TaskItemFormDto model = new();
-    private List<UtilizatorDto> utilizatori = new();
+    private List<MembruEchipaDto> membriProiect = new();
 
     private List<TaskDependencyDto> dependentePredecesoare = new();
     private List<TaskDependencyDto> dependenteSuccesoare = new();
     private List<(Guid Id, string Titlu)> taskuriDisponibile = new();
 
-    private string asignatIdText
+    // InputSelect cu multiple cere un tip array (Guid[]) — List<Guid> nu are un
+    // TypeConverter înregistrat și pică la runtime cu InvalidOperationException.
+    private Guid[] asignatiSelectati
     {
-        get => model.AsignatUtilizatorId?.ToString() ?? "";
-        set => model.AsignatUtilizatorId = Guid.TryParse(value, out var g) ? g : null;
+        get => model.AsignatiIds.ToArray();
+        set => model.AsignatiIds = value?.ToList() ?? new();
     }
 
     private string predecesorSelectatText = "";
@@ -404,6 +423,7 @@ else
     private List<WorkLogDto> oreLucrate = new();
     private decimal totalOreLucrate;
     private readonly WorkLogFormDto workLogModel = new();
+    private string? eroareOreLucrate;
 
     private List<TaskCommentDto> comentarii = new();
     private string comentariuNouText = "";
@@ -448,7 +468,11 @@ else
         await CurrentUserContext.AsigureazaInitializareAsync();
         currentUserId = CurrentUserContext.UserId!.Value;
 
-        model.ParentTaskId = task.ParentTaskId;
+        // Owner-ul poate mereu; altfel, doar dacă e printre asignații acestui task
+        // specific — vezi punctul 2 din cerință (restricționare ore/status).
+        poateModificaOreSauStatus = rezultatModerare.Succeeded
+            || task.Asignati.Any(a => a.UtilizatorId == currentUserId);
+
         model.Titlu = task.Titlu;
         model.Descriere = task.Descriere;
         model.DataInceput = task.DataInceput;
@@ -456,11 +480,12 @@ else
         model.Status = task.Status;
         model.Prioritate = task.Prioritate;
         model.ProcentFinalizare = task.ProcentFinalizare;
-        model.EsteMilestone = task.EsteMilestone;
         model.OreEstimate = task.OreEstimate;
-        model.AsignatUtilizatorId = task.AsignatUtilizatorId;
+        model.AsignatiIds = task.Asignati.Select(a => a.UtilizatorId).ToList();
 
-        utilizatori = await UserDirectoryService.GetUtilizatoriTenantCurentAsync();
+        // Doar membrii cu rol pe ACEST proiect pot fi asignați — nu tot tenantul
+        // (vezi punctul 1 din cerință).
+        membriProiect = await ProiectService.GetMembriEchipaAsync(ProiectId);
         taskuriDisponibile = await TaskItemService.GetTaskuriPentruSelectieAsync(ProiectId, TaskId);
 
         await IncarcaDependenteAsync();
@@ -495,8 +520,11 @@ else
 
     private async Task Salveaza()
     {
-        await TaskItemService.UpdateAsync(TaskId, model);
-        NavigationManager.NavigateTo($"proiecte/{ProiectId}/taskuri/{TaskId}");
+        eroareSalvare = await TaskItemService.UpdateAsync(TaskId, model);
+        if (eroareSalvare is null)
+        {
+            NavigationManager.NavigateTo($"proiecte/{ProiectId}/taskuri/{TaskId}");
+        }
     }
 
     // Doar preview în UI — sursa de adevăr e ProcentImplicitPentruStatus din
@@ -574,7 +602,11 @@ else
 
     private async Task AdaugaWorkLog()
     {
-        await WorkLogService.CreateAsync(TaskId, workLogModel);
+        eroareOreLucrate = await WorkLogService.CreateAsync(TaskId, workLogModel);
+        if (eroareOreLucrate is not null)
+        {
+            return;
+        }
 
         workLogModel.Data = DateTime.Today;
         workLogModel.OreLucrate = 1;
@@ -585,7 +617,7 @@ else
 
     private async Task StergeWorkLog(Guid workLogId)
     {
-        await WorkLogService.DeleteAsync(workLogId);
+        eroareOreLucrate = await WorkLogService.DeleteAsync(workLogId);
         await IncarcaOreLucrateAsync();
     }
 

@@ -7,8 +7,12 @@ public interface IWorkLogService
 
     Task<decimal> GetTotalOreAsync(Guid taskId);
 
-    /// <summary>Logează ore pe numele userului curent — nu se pot loga ore în numele altcuiva.</summary>
-    Task<Guid> CreateAsync(Guid taskId, WorkLogFormDto dto);
+    /// <summary>
+    /// Logează ore pe numele userului curent — nu se pot loga ore în numele altcuiva.
+    /// Null = succes; altfel mesaj de eroare (apelant neasignat pe task și neOwner pe proiect).
+    /// </summary>
+    Task<string?> CreateAsync(Guid taskId, WorkLogFormDto dto);
 
-    Task DeleteAsync(Guid workLogId);
+    /// <summary>Null = succes (idempotent dacă rândul nu mai există); altfel mesaj de eroare.</summary>
+    Task<string?> DeleteAsync(Guid workLogId);
 }

@@ -6,8 +6,6 @@ namespace ProiectLicenta.Application.Taskuri;
 /// <summary>Model de formular, comun creării și editării unui task.</summary>
 public class TaskItemFormDto
 {
-    public Guid? ParentTaskId { get; set; }
-
     [Required(ErrorMessage = "Titlul e obligatoriu.")]
     [StringLength(300)]
     public string Titlu { get; set; } = string.Empty;
@@ -28,10 +26,8 @@ public class TaskItemFormDto
     [Range(0, 100, ErrorMessage = "Procentul trebuie să fie între 0 și 100.")]
     public int ProcentFinalizare { get; set; }
 
-    public bool EsteMilestone { get; set; }
-
     [Range(0, 10000, ErrorMessage = "Valoare nevalidă.")]
     public decimal? OreEstimate { get; set; }
 
-    public Guid? AsignatUtilizatorId { get; set; }
+    public List<Guid> AsignatiIds { get; set; } = new();
 }

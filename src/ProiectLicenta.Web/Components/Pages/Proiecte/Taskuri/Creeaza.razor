@@ -4,12 +4,12 @@
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 @using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Proiecte
 @using ProiectLicenta.Application.Taskuri
-@using ProiectLicenta.Application.Utilizatori
 @using ProiectLicenta.Domain.Enums
 
 @inject ITaskItemService TaskItemService
-@inject IUserDirectoryService UserDirectoryService
+@inject IProiectService ProiectService
 @inject IAuthorizationService AuthorizationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager NavigationManager
@@ -64,38 +64,23 @@ else
                     }
                 </InputSelect>
             </div>
-            <div class="col mb-3">
-                <label class="form-label">Task părinte (opțional)</label>
-                <InputSelect @bind-Value="parentTaskIdText" class="form-select">
-                    <option value="">— fără —</option>
-                    @foreach (var t in taskuriExistente)
-                    {
-                        <option value="@t.Id">@t.Titlu</option>
-                    }
-                </InputSelect>
-            </div>
         </div>
 
         <div class="row">
             <div class="col mb-3">
-                <label class="form-label">Asignat (opțional)</label>
-                <InputSelect @bind-Value="asignatIdText" class="form-select">
-                    <option value="">— neasignat —</option>
-                    @foreach (var u in utilizatori)
+                <label class="form-label">Asignați (opțional)</label>
+                <InputSelect @bind-Value="asignatiSelectati" class="form-select" multiple size="4">
+                    @foreach (var m in membriProiect)
                     {
-                        <option value="@u.Id">@u.NumeComplet</option>
+                        <option value="@m.UtilizatorId">@m.NumeComplet</option>
                     }
                 </InputSelect>
+                <div class="form-text">Ține Ctrl (sau Cmd) apăsat pentru a selecta mai mulți membri.</div>
             </div>
             <div class="col mb-3">
                 <label class="form-label">Ore estimate</label>
                 <InputNumber @bind-Value="model.OreEstimate" class="form-control" />
             </div>
-        </div>
-
-        <div class="form-check mb-3">
-            <InputCheckbox @bind-Value="model.EsteMilestone" class="form-check-input" id="esteMilestone" />
-            <label class="form-check-label" for="esteMilestone">Este milestone</label>
         </div>
 
         <button type="submit" class="btn btn-primary">Creează task</button>
@@ -110,19 +95,14 @@ else
     private bool seIncarca = true;
     private bool poateEdita;
     private readonly TaskItemFormDto model = new();
-    private List<(Guid Id, string Titlu)> taskuriExistente = new();
-    private List<UtilizatorDto> utilizatori = new();
+    private List<MembruEchipaDto> membriProiect = new();
 
-    private string parentTaskIdText
+    // InputSelect cu multiple cere un tip array (Guid[]) — List<Guid> nu are un
+    // TypeConverter înregistrat și pică la runtime cu InvalidOperationException.
+    private Guid[] asignatiSelectati
     {
-        get => model.ParentTaskId?.ToString() ?? "";
-        set => model.ParentTaskId = Guid.TryParse(value, out var g) ? g : null;
-    }
-
-    private string asignatIdText
-    {
-        get => model.AsignatUtilizatorId?.ToString() ?? "";
-        set => model.AsignatUtilizatorId = Guid.TryParse(value, out var g) ? g : null;
+        get => model.AsignatiIds.ToArray();
+        set => model.AsignatiIds = value?.ToList() ?? new();
     }
 
     protected override async Task OnInitializedAsync()
@@ -135,8 +115,9 @@ else
 
         if (poateEdita)
         {
-            taskuriExistente = await TaskItemService.GetTaskuriPentruSelectieAsync(ProiectId, Guid.Empty);
-            utilizatori = await UserDirectoryService.GetUtilizatoriTenantCurentAsync();
+            // Doar membrii cu rol pe ACEST proiect pot fi asignați — nu tot tenantul
+            // (vezi punctul 1 din cerință).
+            membriProiect = await ProiectService.GetMembriEchipaAsync(ProiectId);
         }
 
         seIncarca = false;

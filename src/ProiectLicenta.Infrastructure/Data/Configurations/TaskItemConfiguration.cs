@@ -15,15 +15,5 @@ public class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
             .WithMany(p => p.Taskuri)
             .HasForeignKey(t => t.ProiectId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(t => t.ParentTask)
-            .WithMany(t => t.Subtaskuri)
-            .HasForeignKey(t => t.ParentTaskId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(t => t.AsignatUtilizator)
-            .WithMany()
-            .HasForeignKey(t => t.AsignatUtilizatorId)
-            .OnDelete(DeleteBehavior.Restrict);
     }
 }
