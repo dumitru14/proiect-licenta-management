@@ -14,5 +14,7 @@ public class EvenimentCalendarConfiguration : IEntityTypeConfiguration<Eveniment
             .WithMany(p => p.Evenimente)
             .HasForeignKey(e => e.ProiectId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(e => e.GrupRecurentaId);
     }
 }

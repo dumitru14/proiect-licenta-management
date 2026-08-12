@@ -24,4 +24,10 @@ public class EvenimentCalendarFormDto
 
     /// <summary>Null = eveniment la nivel de tenant, vizibil tuturor, indiferent de proiect.</summary>
     public Guid? ProiectId { get; set; }
+
+    /// <summary>Doar la creare — generează efectiv toate instanțele din serie, vezi IEvenimentCalendarService.CreateAsync.</summary>
+    public TipRecurenta Recurenta { get; set; } = TipRecurenta.NuSeRepeta;
+
+    /// <summary>Obligatoriu dacă Recurenta != NuSeRepeta — nu există recurență infinită.</summary>
+    public DateTime? DataSfarsitRecurenta { get; set; }
 }

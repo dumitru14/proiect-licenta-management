@@ -17,6 +17,11 @@
     <DataAnnotationsValidator />
     <ValidationSummary class="text-danger" />
 
+    @if (eroare is not null)
+    {
+        <div class="alert alert-warning py-2">@eroare</div>
+    }
+
     <div class="mb-3">
         <label class="form-label">Titlu</label>
         <InputText @bind-Value="model.Titlu" class="form-control" />
@@ -83,6 +88,26 @@
         </div>
     </div>
 
+    <div class="row">
+        <div class="col mb-3">
+            <label class="form-label">Se repetă</label>
+            <InputSelect @bind-Value="model.Recurenta" class="form-select">
+                @foreach (var r in Enum.GetValues<TipRecurenta>())
+                {
+                    <option value="@r">@r.LaEticheta()</option>
+                }
+            </InputSelect>
+        </div>
+        @if (model.Recurenta != TipRecurenta.NuSeRepeta)
+        {
+            <div class="col mb-3">
+                <label class="form-label">Până la data</label>
+                <InputDate @bind-Value="dataSfarsitRecurenta" class="form-control" />
+                <div class="form-text">Se generează câte un eveniment @(model.Recurenta == TipRecurenta.Saptamanal ? "pe săptămână" : "pe lună") până la această dată.</div>
+            </div>
+        }
+    </div>
+
     <button type="submit" class="btn btn-primary">Creează eveniment</button>
     <a href="calendar" class="btn btn-link">Renunță</a>
 </EditForm>
@@ -92,6 +117,8 @@
     private List<ProiectListItemDto> proiecte = new();
     private TimeOnly oraInceput = new(9, 0);
     private TimeOnly oraSfarsit = new(10, 0);
+    private DateTime? dataSfarsitRecurenta;
+    private string? eroare;
 
     private string proiectIdText
     {
@@ -106,6 +133,8 @@
 
     private async Task Salveaza()
     {
+        eroare = null;
+
         // InputDate nu are cum să captureze ora — pentru o Ședință cu interval orar
         // concret, combinăm data aleasă cu ora introdusă separat înainte de salvare.
         if (model.TipEveniment == TipEvenimentCalendar.Sedinta && !model.EsteToataZiua)
@@ -114,7 +143,15 @@
             model.DataSfarsit = model.DataSfarsit.Date + oraSfarsit.ToTimeSpan();
         }
 
-        await EvenimentCalendarService.CreateAsync(model);
+        model.DataSfarsitRecurenta = dataSfarsitRecurenta;
+
+        var (_, mesajEroare) = await EvenimentCalendarService.CreateAsync(model);
+        if (mesajEroare is not null)
+        {
+            eroare = mesajEroare;
+            return;
+        }
+
         NavigationManager.NavigateTo("calendar");
     }
 }

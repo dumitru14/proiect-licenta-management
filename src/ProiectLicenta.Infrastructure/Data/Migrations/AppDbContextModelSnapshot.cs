@@ -455,6 +455,9 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.Property<bool>("EsteToataZiua")
                         .HasColumnType("bit");
 
+                    b.Property<Guid?>("GrupRecurentaId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uniqueidentifier");
 
@@ -481,6 +484,8 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GrupRecurentaId");
 
                     b.HasIndex("ProiectId");
 

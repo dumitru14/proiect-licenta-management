@@ -22,4 +22,11 @@ public class EvenimentCalendar : BaseEntity, ITenantEntity
     public bool EsteToataZiua { get; set; }
 
     public TipEvenimentCalendar TipEveniment { get; set; } = TipEvenimentCalendar.Altele;
+
+    /// <summary>
+    /// Comun tuturor instanțelor generate dintr-un eveniment recurent (vezi TipRecurenta) —
+    /// null pentru un eveniment unic. Fiecare instanță e un rând normal, independent;
+    /// GrupRecurentaId servește doar la editarea/ștergerea în bloc ("acesta și viitoarele").
+    /// </summary>
+    public Guid? GrupRecurentaId { get; set; }
 }

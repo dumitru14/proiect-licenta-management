@@ -107,7 +107,13 @@ else
                 @foreach (var ev in evenimente.OrderBy(e => e.DataInceput))
                 {
                     <tr>
-                        <td>@ev.Titlu</td>
+                        <td>
+                            @if (ev.EsteRecurent)
+                            {
+                                <span class="me-1" title="Eveniment recurent">🔁</span>
+                            }
+                            @ev.Titlu
+                        </td>
                         <td>@ev.TipEveniment.LaEticheta()</td>
                         <td>
                             @if (ev.EsteToataZiua)

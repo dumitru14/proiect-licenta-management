@@ -13,4 +13,7 @@ public class EvenimentCalendarDto
     public DateTime DataSfarsit { get; set; }
     public bool EsteToataZiua { get; set; }
     public TipEvenimentCalendar TipEveniment { get; set; }
+    public Guid? GrupRecurentaId { get; set; }
+
+    public bool EsteRecurent => GrupRecurentaId is not null;
 }

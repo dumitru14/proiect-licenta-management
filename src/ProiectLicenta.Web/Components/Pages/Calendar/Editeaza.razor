@@ -93,10 +93,39 @@ else
             </div>
         </div>
 
+        @if (eveniment.EsteRecurent)
+        {
+            <div class="mb-3">
+                <label class="form-label d-block">Acest eveniment face parte dintr-o serie recurentă. Aplică modificarea la:</label>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="portiuneSalvare" id="portiuneSalvareDoarAcesta" checked="@(portiuneSalvare == PortiuneRecurenta.DoarAcesta)" @onchange="() => portiuneSalvare = PortiuneRecurenta.DoarAcesta" />
+                    <label class="form-check-label" for="portiuneSalvareDoarAcesta">Doar acest eveniment</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="portiuneSalvare" id="portiuneSalvareViitoare" checked="@(portiuneSalvare == PortiuneRecurenta.AcestaSiViitoarele)" @onchange="() => portiuneSalvare = PortiuneRecurenta.AcestaSiViitoarele" />
+                    <label class="form-check-label" for="portiuneSalvareViitoare">Acesta și toate viitoarele din serie</label>
+                </div>
+            </div>
+        }
+
         <button type="submit" class="btn btn-primary">Salvează</button>
-        <button type="button" class="btn btn-outline-danger" @onclick="Sterge">Șterge eveniment</button>
         <a href="calendar" class="btn btn-link">Înapoi la calendar</a>
     </EditForm>
+
+    <hr class="my-4" />
+
+    @if (eveniment.EsteRecurent)
+    {
+        <div class="col-lg-6">
+            <label class="form-label d-block">Șterge:</label>
+            <button type="button" class="btn btn-outline-danger" @onclick="() => Sterge(PortiuneRecurenta.DoarAcesta)">Doar acest eveniment</button>
+            <button type="button" class="btn btn-outline-danger" @onclick="() => Sterge(PortiuneRecurenta.AcestaSiViitoarele)">Acesta și toate viitoarele din serie</button>
+        </div>
+    }
+    else
+    {
+        <button type="button" class="btn btn-outline-danger" @onclick="() => Sterge(PortiuneRecurenta.DoarAcesta)">Șterge eveniment</button>
+    }
 }
 
 @code {
@@ -109,6 +138,7 @@ else
     private List<ProiectListItemDto> proiecte = new();
     private TimeOnly oraInceput = new(9, 0);
     private TimeOnly oraSfarsit = new(10, 0);
+    private PortiuneRecurenta portiuneSalvare = PortiuneRecurenta.DoarAcesta;
 
     private string proiectIdText
     {
@@ -149,13 +179,13 @@ else
             model.DataSfarsit = model.DataSfarsit.Date + oraSfarsit.ToTimeSpan();
         }
 
-        await EvenimentCalendarService.UpdateAsync(EvenimentId, model);
+        await EvenimentCalendarService.UpdateAsync(EvenimentId, model, portiuneSalvare);
         NavigationManager.NavigateTo("calendar");
     }
 
-    private async Task Sterge()
+    private async Task Sterge(PortiuneRecurenta portiune)
     {
-        await EvenimentCalendarService.DeleteAsync(EvenimentId);
+        await EvenimentCalendarService.DeleteAsync(EvenimentId, portiune);
         NavigationManager.NavigateTo("calendar");
     }
 }
