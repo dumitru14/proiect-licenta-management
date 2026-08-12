@@ -105,6 +105,7 @@ public class TaskItemService : ITaskItemService
         }
 
         _context.Taskuri.Add(task);
+        _context.InregistreazaAudit(tenantId, creatorUserId, proiectId, "TaskItem", task.Id, TipActiuneAudit.Creare);
         await _context.SaveChangesAsync();
 
         // Un task nou pe un proiect deja finalizat (automat) înseamnă că a mai apărut
@@ -150,6 +151,8 @@ public class TaskItemService : ITaskItemService
         {
             task.DataFinalizareReala ??= DateTime.UtcNow;
         }
+
+        _context.InregistreazaAudit(task.TenantId, modificatDe, task.ProiectId, "TaskItem", task.Id, TipActiuneAudit.Modificare);
 
         await _context.SaveChangesAsync();
         await VerificaAutomatizareFinalizareAsync(task.ProiectId);
@@ -235,6 +238,8 @@ public class TaskItemService : ITaskItemService
         task.UpdatedAt = DateTime.UtcNow;
         task.ModifiedBy = modificatDe;
 
+        _context.InregistreazaAudit(task.TenantId, modificatDe, task.ProiectId, "TaskItem", task.Id, TipActiuneAudit.Modificare);
+
         await _context.SaveChangesAsync();
         return null;
     }
@@ -270,6 +275,8 @@ public class TaskItemService : ITaskItemService
             task.DataFinalizareReala ??= DateTime.UtcNow;
         }
 
+        _context.InregistreazaAudit(task.TenantId, modificatDe, task.ProiectId, "TaskItem", task.Id, TipActiuneAudit.Modificare);
+
         await _context.SaveChangesAsync();
         await VerificaAutomatizareFinalizareAsync(task.ProiectId);
         return null;
@@ -289,6 +296,8 @@ public class TaskItemService : ITaskItemService
         task.EsteSters = true;
         task.UpdatedAt = DateTime.UtcNow;
         task.ModifiedBy = stersDe;
+
+        _context.InregistreazaAudit(task.TenantId, stersDe, task.ProiectId, "TaskItem", task.Id, TipActiuneAudit.Stergere);
 
         await _context.SaveChangesAsync();
     }

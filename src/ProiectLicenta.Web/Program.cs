@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ProiectLicenta.Application.Alerte;
+using ProiectLicenta.Application.Audit;
 using ProiectLicenta.Application.Authorization;
 using ProiectLicenta.Application.Calendar;
 using ProiectLicenta.Application.Cautare;
@@ -89,6 +90,7 @@ builder.Services.AddScoped<IAlertaGenerationService, AlertaGenerationService>();
 builder.Services.AddSingleton<IAlertaNotifier, AlertaNotifier>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IInvitationService, InvitationService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 
 // Sistem proactiv de alerte: rulează IAlertaGenerationService la interval fix, nu doar
 // la cerere (vezi decizii-arhitecturale.md #7).

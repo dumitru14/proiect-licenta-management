@@ -221,14 +221,16 @@ public class ProiectService : IProiectService
             return (false, "Utilizatorul nu a fost găsit în organizație.");
         }
 
-        _context.RoluriProiect.Add(new RolProiect
+        var rolProiectNou = new RolProiect
         {
             TenantId = tenantId,
             ProiectId = proiectId,
             UtilizatorId = utilizatorId,
             Rol = rol,
             CreatedBy = adaugatDe
-        });
+        };
+        _context.RoluriProiect.Add(rolProiectNou);
+        _context.InregistreazaAudit(tenantId, adaugatDe, proiectId, "RolProiect", rolProiectNou.Id, TipActiuneAudit.Creare);
 
         await _context.SaveChangesAsync();
         return (true, null);
@@ -254,6 +256,8 @@ public class ProiectService : IProiectService
         rolProiect.UpdatedAt = DateTime.UtcNow;
         rolProiect.ModifiedBy = modificatDe;
 
+        _context.InregistreazaAudit(rolProiect.TenantId, modificatDe, rolProiect.ProiectId, "RolProiect", rolProiect.Id, TipActiuneAudit.Modificare);
+
         await _context.SaveChangesAsync();
         return (true, null);
     }
@@ -261,6 +265,7 @@ public class ProiectService : IProiectService
     public async Task<(bool Succes, string? Eroare)> RevocaMembruAsync(Guid rolProiectId)
     {
         await _currentUserContext.AsigureazaInitializareAsync();
+        var revocatDe = _currentUserContext.UserId!.Value;
 
         var rolProiect = await _context.RoluriProiect.FirstOrDefaultAsync(r => r.Id == rolProiectId);
         if (rolProiect is null)
@@ -272,6 +277,8 @@ public class ProiectService : IProiectService
         {
             return (false, "Nu poți elimina singurul Owner al proiectului.");
         }
+
+        _context.InregistreazaAudit(rolProiect.TenantId, revocatDe, rolProiect.ProiectId, "RolProiect", rolProiect.Id, TipActiuneAudit.Stergere);
 
         // Hard delete, nu soft-delete: RolProiect e o relație (user-proiect), la fel ca
         // TaskResursa — vezi ResursaService.RemoveAlocareAsync, același model.

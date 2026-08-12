@@ -12,6 +12,15 @@ public class AuditLog : BaseEntity, ITenantEntity
     public Guid? UtilizatorId { get; set; }
     public ApplicationUser? Utilizator { get; set; }
 
+    /// <summary>
+    /// Proiectul căruia îi aparține entitatea afectată — denormalizat direct aici (nu
+    /// dedus prin join la TaskItem/CheltuialaProiect/RolProiect), ca istoricul unui
+    /// proiect să rămână corect și pentru entități soft-șterse între timp (care ar
+    /// dispărea din join din cauza filtrului global de soft-delete). Null pentru acțiuni
+    /// fără proiect asociat.
+    /// </summary>
+    public Guid? ProiectId { get; set; }
+
     /// <summary>Numele tipului de entitate afectată (ex: "Proiect", "TaskItem").</summary>
     public string EntitateTip { get; set; } = string.Empty;
 

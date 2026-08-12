@@ -1,0 +1,114 @@
+@page "/proiecte/{ProiectId:guid}/istoric"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using ProiectLicenta.Application.Audit
+@using ProiectLicenta.Application.Authorization
+@using ProiectLicenta.Application.Proiecte
+@using ProiectLicenta.Domain.Enums
+
+@inject IProiectService ProiectService
+@inject IAuditLogService AuditLogService
+@inject IAuthorizationService AuthorizationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Istoric - @(proiect?.Nume ?? "Proiect")</PageTitle>
+
+@if (seIncarca)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (proiect is null || !poateVedea)
+{
+    <div class="alert alert-danger">Nu ai acces la istoricul acestui proiect (doar Owner-ul poate vedea).</div>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <h1>@proiect.Nume</h1>
+            <p class="text-muted mb-0">Istoric modificări</p>
+        </div>
+        <a class="btn btn-outline-secondary" href="proiecte/@ProiectId">&larr; Înapoi la proiect</a>
+    </div>
+
+    @if (istoric.Count == 0)
+    {
+        <p class="text-muted">Nicio acțiune înregistrată încă pentru acest proiect.</p>
+    }
+    else
+    {
+        <div class="lin-card fade-in">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Când</th>
+                            <th>Cine</th>
+                            <th>Entitate</th>
+                            <th>Acțiune</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var i in istoric)
+                        {
+                            <tr>
+                                <td>@i.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>@(i.UtilizatorNumeComplet ?? "Sistem")</td>
+                                <td>@EntitateEticheta(i.EntitateTip)</td>
+                                <td><span class="badge @ClasaActiune(i.Actiune)">@i.Actiune.LaEticheta()</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid ProiectId { get; set; }
+
+    private bool seIncarca = true;
+    private bool poateVedea;
+    private ProiectDto? proiect;
+    private List<AuditLogDto> istoric = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var rezultat = await AuthorizationService.AuthorizeAsync(
+            authState.User, ProiectId, PoliticiAutorizare.ProiectOwner);
+        poateVedea = rezultat.Succeeded;
+
+        if (poateVedea)
+        {
+            proiect = await ProiectService.GetByIdAsync(ProiectId);
+            if (proiect is not null)
+            {
+                istoric = await AuditLogService.GetIstoricProiectAsync(ProiectId);
+            }
+        }
+
+        seIncarca = false;
+    }
+
+    private static string EntitateEticheta(string entitateTip) => entitateTip switch
+    {
+        "TaskItem" => "Task",
+        "CheltuialaProiect" => "Cheltuială",
+        "RolProiect" => "Membru echipă",
+        _ => entitateTip
+    };
+
+    private static string ClasaActiune(TipActiuneAudit actiune) => actiune switch
+    {
+        TipActiuneAudit.Creare => "bg-success",
+        TipActiuneAudit.Modificare => "bg-primary",
+        TipActiuneAudit.Stergere => "bg-danger",
+        TipActiuneAudit.Autentificare => "bg-secondary",
+        _ => "bg-secondary"
+    };
+}

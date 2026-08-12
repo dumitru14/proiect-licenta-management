@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ProiectLicenta.Application.Common.Interfaces;
 using ProiectLicenta.Application.Costuri;
 using ProiectLicenta.Domain.Entities;
+using ProiectLicenta.Domain.Enums;
 using ProiectLicenta.Infrastructure.Data;
 
 namespace ProiectLicenta.Infrastructure.Services;
@@ -56,6 +57,7 @@ public class CheltuialaService : ICheltuialaService
         };
 
         _context.CheltuieliProiect.Add(cheltuiala);
+        _context.InregistreazaAudit(tenantId, creatorUserId, proiectId, "CheltuialaProiect", cheltuiala.Id, TipActiuneAudit.Creare);
         await _context.SaveChangesAsync();
         return cheltuiala.Id;
     }
@@ -74,6 +76,8 @@ public class CheltuialaService : ICheltuialaService
         cheltuiala.EsteSters = true;
         cheltuiala.UpdatedAt = DateTime.UtcNow;
         cheltuiala.ModifiedBy = stersDe;
+
+        _context.InregistreazaAudit(cheltuiala.TenantId, stersDe, cheltuiala.ProiectId, "CheltuialaProiect", cheltuiala.Id, TipActiuneAudit.Stergere);
 
         await _context.SaveChangesAsync();
     }
