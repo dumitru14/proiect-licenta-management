@@ -1,0 +1,234 @@
+@page "/cont/profil"
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using ProiectLicenta.Application.Common.Interfaces
+@using ProiectLicenta.Domain.Entities
+
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject ICurrentUserContext CurrentUserContext
+
+<PageTitle>Profilul meu</PageTitle>
+
+<h1>Profilul meu</h1>
+
+@if (utilizator is null)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="lin-card p-3 mb-4">
+                <h5 class="mb-3">Date personale</h5>
+
+                @if (mesajDate is not null)
+                {
+                    <div class="alert @(succesDate ? "alert-success" : "alert-warning") py-2">@mesajDate</div>
+                }
+
+                <EditForm EditContext="editContextDate" method="post" OnSubmit="SalveazaDateAsync" FormName="profil-date">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input type="text" class="form-control" value="@utilizator.Email" disabled />
+                        <div class="form-text">Emailul nu poate fi schimbat — e identificatorul contului.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Prenume</label>
+                        <InputText @bind-Value="InputDate!.Prenume" class="form-control" />
+                        <ValidationMessage For="() => InputDate.Prenume" class="text-danger" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Nume</label>
+                        <InputText @bind-Value="InputDate!.Nume" class="form-control" />
+                        <ValidationMessage For="() => InputDate.Nume" class="text-danger" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Salvează</button>
+                </EditForm>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="lin-card p-3 mb-4">
+                <h5 class="mb-3">Schimbă parola</h5>
+
+                @if (mesajParola is not null)
+                {
+                    <div class="alert @(succesParola ? "alert-success" : "alert-warning") py-2">@mesajParola</div>
+                }
+
+                <EditForm EditContext="editContextParola" method="post" OnSubmit="SchimbaParolaAsync" FormName="profil-parola">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="mb-3">
+                        <label class="form-label">Parolă curentă</label>
+                        <InputText type="password" @bind-Value="InputParola!.ParolaCurenta" class="form-control" autocomplete="current-password" />
+                        <ValidationMessage For="() => InputParola.ParolaCurenta" class="text-danger" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Parolă nouă</label>
+                        <InputText type="password" @bind-Value="InputParola!.ParolaNoua" class="form-control" autocomplete="new-password" />
+                        <ValidationMessage For="() => InputParola.ParolaNoua" class="text-danger" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Confirmă parola nouă</label>
+                        <InputText type="password" @bind-Value="InputParola!.ConfirmaParolaNoua" class="form-control" autocomplete="new-password" />
+                        <ValidationMessage For="() => InputParola.ConfirmaParolaNoua" class="text-danger" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Schimbă parola</button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    // Pagină de tip Login.razor/Accepta.razor: FĂRĂ @rendermode InteractiveServer.
+    // SignInManager.RefreshSignInAsync are nevoie să scrie un cookie Set-Cookie pe
+    // răspunsul HTTP — într-un circuit interactiv deja conectat, headerele răspunsului
+    // inițial sunt deja trimise ("Headers are read-only, response has already started"),
+    // deci re-autentificarea eșuează silențios cu crash de circuit. SSR static + POST
+    // clasic (ca la Login) rulează ca un request/response nou de fiecare dată, unde
+    // scrierea cookie-ului funcționează normal.
+    private ApplicationUser? utilizator;
+
+    [SupplyParameterFromForm(FormName = "profil-date")]
+    private DateInputModel? InputDate { get; set; }
+
+    [SupplyParameterFromForm(FormName = "profil-parola")]
+    private ParolaInputModel? InputParola { get; set; }
+
+    private EditContext editContextDate = default!;
+    private EditContext editContextParola = default!;
+
+    private string? mesajDate;
+    private bool succesDate;
+
+    private string? mesajParola;
+    private bool succesParola;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CurrentUserContext.AsigureazaInitializareAsync();
+        var userId = CurrentUserContext.UserId!.Value;
+        utilizator = await UserManager.FindByIdAsync(userId.ToString());
+
+        // InputDate/InputParola sunt null dacă cererea curentă nu e un POST tocmai
+        // pentru formularul respectiv (GET inițial, sau POST-ul CELUILALT formular de pe
+        // pagină, care nu-i afectează) — doar atunci le populăm din baza de date/valori
+        // implicite. Dacă vin nenule, sunt exact ce a trimis userul, nu le suprascriem.
+        if (InputDate is null)
+        {
+            InputDate = new();
+            if (utilizator is not null)
+            {
+                InputDate.Prenume = utilizator.Prenume;
+                InputDate.Nume = utilizator.Nume;
+            }
+        }
+        InputParola ??= new();
+
+        editContextDate = new EditContext(InputDate);
+        editContextParola = new EditContext(InputParola);
+    }
+
+    private async Task SalveazaDateAsync()
+    {
+        mesajDate = null;
+        if (utilizator is null || !editContextDate.Validate())
+        {
+            return;
+        }
+
+        utilizator.Prenume = InputDate!.Prenume.Trim();
+        utilizator.Nume = InputDate.Nume.Trim();
+
+        var rezultat = await UserManager.UpdateAsync(utilizator);
+        if (!rezultat.Succeeded)
+        {
+            succesDate = false;
+            mesajDate = string.Join(" ", rezultat.Errors.Select(e => e.Description));
+            return;
+        }
+
+        // Claim-ul NumeAfisat (afișat în NavMenu) e generat de AppUserClaimsPrincipalFactory
+        // doar la login — fără refresh explicit aici, ar rămâne cu valoarea veche până la
+        // următoarea autentificare. RefreshSignInAsync reconstruiește principalul (deci și
+        // claim-urile) și reemite cookie-ul de autentificare, fără să delogheze userul.
+        await SignInManager.RefreshSignInAsync(utilizator);
+
+        succesDate = true;
+        mesajDate = "Datele au fost actualizate.";
+    }
+
+    private async Task SchimbaParolaAsync()
+    {
+        mesajParola = null;
+        if (utilizator is null || !editContextParola.Validate())
+        {
+            return;
+        }
+
+        var rezultat = await UserManager.ChangePasswordAsync(
+            utilizator, InputParola!.ParolaCurenta, InputParola.ParolaNoua);
+
+        if (!rezultat.Succeeded)
+        {
+            succesParola = false;
+            mesajParola = string.Join(" ", rezultat.Errors.Select(e => e.Description));
+            return;
+        }
+
+        // ChangePasswordAsync regenerează security stamp-ul intern — fără refresh, sesiunea
+        // curentă (cookie-ul deja emis) ar pica la următoarea revalidare periodică
+        // (IdentityRevalidatingAuthenticationStateProvider, la 30 min) pt. că stamp-ul din
+        // cookie nu mai coincide cu cel nou din baza de date.
+        await SignInManager.RefreshSignInAsync(utilizator);
+
+        InputParola.ParolaCurenta = "";
+        InputParola.ParolaNoua = "";
+        InputParola.ConfirmaParolaNoua = "";
+
+        succesParola = true;
+        mesajParola = "Parola a fost schimbată.";
+    }
+
+    private sealed class DateInputModel
+    {
+        [Required(ErrorMessage = "Prenumele e obligatoriu.")]
+        [StringLength(100)]
+        public string Prenume { get; set; } = "";
+
+        [Required(ErrorMessage = "Numele e obligatoriu.")]
+        [StringLength(100)]
+        public string Nume { get; set; } = "";
+    }
+
+    private sealed class ParolaInputModel
+    {
+        [Required(ErrorMessage = "Parola curentă e obligatorie.")]
+        [DataType(DataType.Password)]
+        public string ParolaCurenta { get; set; } = "";
+
+        [Required(ErrorMessage = "Parola nouă e obligatorie.")]
+        [DataType(DataType.Password)]
+        public string ParolaNoua { get; set; } = "";
+
+        [Required(ErrorMessage = "Confirmarea parolei e obligatorie.")]
+        [DataType(DataType.Password)]
+        [Compare(nameof(ParolaNoua), ErrorMessage = "Parolele nu coincid.")]
+        public string ConfirmaParolaNoua { get; set; } = "";
+    }
+}

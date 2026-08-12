@@ -71,9 +71,9 @@
         <AuthorizeView>
             <Authorized>
                 <div class="nav-item px-3">
-                    <span class="nav-link text-white-50">
+                    <NavLink class="nav-link" href="cont/profil">
                         <span class="bi bi-person-fill-nav-menu" aria-hidden="true"></span> @(context.User.FindFirst(ClaimTipuri.NumeAfisat)?.Value ?? context.User.Identity?.Name)
-                    </span>
+                    </NavLink>
                 </div>
                 <div class="nav-item px-3">
                     <button type="button" class="nav-link theme-toggle-btn" @onclick="ToggleTemaAsync"
