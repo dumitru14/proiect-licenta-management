@@ -283,7 +283,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("TwoFactorEnabled")
@@ -1349,8 +1349,7 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                     b.HasOne("ProiectLicenta.Domain.Entities.Tenant", "Tenant")
                         .WithMany("Utilizatori")
                         .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Tenant");
                 });

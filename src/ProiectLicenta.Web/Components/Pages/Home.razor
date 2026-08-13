@@ -3,6 +3,7 @@
 
 @using System.Globalization
 @using ProiectLicenta.Application.Dashboard
+@using ProiectLicenta.Domain.Constants
 @using ProiectLicenta.Domain.Enums
 
 @inject IDashboardService DashboardService
@@ -245,8 +246,24 @@ else
 
     private void SelecteazaFiltru(Guid? proiectId) => filtruProiectId = proiectId;
 
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
+        // PlatformOwner n-are tenant, deci acest dashboard i-ar arăta mereu gol (toate
+        // interogările sunt filtrate global după tenant) — îl trimitem direct la pagina
+        // lui de administrare, în loc să-l lăsăm pe un ecran cu zerouri peste tot.
+        if (AuthenticationStateTask is not null)
+        {
+            var user = (await AuthenticationStateTask).User;
+            if (user.IsInRole(RoluriGlobale.PlatformOwner))
+            {
+                NavigationManager.NavigateTo("admin/tenanti");
+                return;
+            }
+        }
+
         dashboard = await DashboardService.GetDashboardAsync();
     }
 

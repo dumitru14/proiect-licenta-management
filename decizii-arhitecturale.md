@@ -314,3 +314,48 @@ rămâne pe ecran cu aceeași valoare "din perspectiva Blazor" chiar și după o
 respinsă de server, riscă exact acest bug. Dacă operația poate eșua și trebuie ca UI-ul
 să revină clar la starea reală, cea mai sigură reparație e un `@key` care se schimbă
 la fiecare reîncărcare a datelor — nu doar „speranța" că Blazor va re-randa atributul.
+
+## 10. `PlatformOwner`: `ApplicationUser.TenantId` devine `Guid?`, nu un tenant-sentinelă fals
+
+**Context:** rolul `PlatformOwner` (contribuția pt. administrarea platformei, deasupra
+tuturor tenanților) are nevoie de un cont care nu aparține niciunui tenant existent.
+Două variante posibile: (a) `ApplicationUser.TenantId` devine `Guid?`, cu `null` pentru
+acest cont, sau (b) un `Tenant` fals de tip "Platformă", căruia i-ar fi atribuit contul.
+
+**Decizie:** varianta (a) — `TenantId` nulabil.
+
+**De ce se potrivește exact acestui model:** decizia #2 de mai sus stabilise deja
+regula "orice entitate care trebuie găsită ÎNAINTE ca tenantul să fie cunoscut nu
+trebuie să implementeze `ITenantEntity`" pentru `ApplicationUser`/`Invitation` la
+login. `PlatformOwner` e aceeași observație, dusă un pas mai departe: nu doar că
+tenantul "nu e încă cunoscut" la un moment dat (ca la login), ci nu există niciodată
+pentru acest cont. `ICurrentUserContext.TenantId` era deja `Guid?` de la început, cu
+un caz real deja tratat în cod (`GlobalSearchService`, `if (TenantId is null) return`)
+— singurul lucru care lipsea era o sursă legitimă pentru acel `null`. Cu `TenantId =
+null`, filtrul global (`e.TenantId == _currentUserContext.TenantId`) devine, pentru
+orice entitate `ITenantEntity`, `WHERE TenantId = NULL` — SQL nu potrivește asta cu
+nicio coloană `TenantId` nenulă, deci PlatformOwner nu vede date de tenant **structural**,
+nu pentru că i s-a ascuns un buton din UI.
+
+**De ce varianta (b), tenant-sentinelă, a fost respinsă:** ar fi contrazis chiar
+comentariul de pe `Tenant` ("organizația care folosește aplicația" — PlatformOwner nu
+e o organizație client), ar fi trebuit exclusă manual din orice listare/numărare de
+tenanți (inclusiv din pagina `/admin/tenanti` construită special pt. asta — mai multă
+excepție specială, nu mai puțină), și ar fi lăsat un `TenantId` viu, de care s-ar fi
+putut agăța din greșeală rânduri `ITenantEntity` reale (un `Proiect` creat greșit pe
+tenantul "Platformă" ar fi trecut de filtrul global ca fiind valid). Cu `null`, acest
+gen de greșeală e imposibil structural.
+
+**Impact mecanic:** singura schimbare reală necesară în afara tipului propriu-zis a
+fost `AppUserClaimsPrincipalFactory` — claim-ul `tenant_id` se adaugă acum doar dacă
+`user.TenantId.HasValue`; pentru PlatformOwner pur și simplu nu se adaugă, iar
+`ICurrentUserContext.TenantId` rămâne `null` prin același `Guid.TryParse` deja existent
+în `CurrentUserContext`. Restul codului care citește `ApplicationUser.TenantId` era deja
+fie o comparație (`u.TenantId == tenantId`, validă și pt. `Guid?`), fie o atribuire
+dintr-un `TenantId` deja rezolvat, nenulabil, al altei entități — fără nicio schimbare.
+
+**Regulă generală, de reținut:** când o entitate are nevoie legitimă de "fără tenant"
+(nu temporar, ca la login, ci permanent, ca un cont de platformă), varianta corectă e
+`Guid?` pe coloana `TenantId`, nu un rând fals în tabela părinte. Un `null` explicit e
+mai sigur decât un ID valid dar fals: nu poate fi confundat, din greșeală, cu un tenant
+real de nicio interogare existentă sau viitoare.

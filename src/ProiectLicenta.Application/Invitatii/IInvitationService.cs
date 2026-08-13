@@ -20,6 +20,16 @@ public interface IInvitationService
     Task<(bool Succes, string? Token, string? Eroare)> CreateAsync(InvitationFormDto dto);
 
     /// <summary>
+    /// Creează o invitație pentru un tenant explicit — folosită de PlatformOwner la
+    /// înființarea unui tenant nou (PlatformOwner nu are tenant propriu, deci
+    /// ICurrentUserContext.TenantId nu se poate folosi ca sursă, ca în CreateAsync).
+    /// Verificarea de unicitate a emailului e GLOBALĂ (peste toți tenanții), nu scopată
+    /// la un singur tenant ca în CreateAsync: UserName-ul Identity (= email, vezi
+    /// DbSeeder/AcceptAsync) trebuie unic pe toată platforma, nu doar per tenant.
+    /// </summary>
+    Task<(bool Succes, string? Token, string? Eroare)> CreateForTenantAsync(Guid tenantId, InvitationFormDto dto);
+
+    /// <summary>
     /// Creează o invitație din contextul unui proiect anume — apelabilă de orice
     /// utilizator care e Owner pe acel proiect (nu doar TenantAdmin). Verifică server-side
     /// că apelantul curent (din ICurrentUserContext) are într-adevăr rol de Owner în

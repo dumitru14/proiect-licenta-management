@@ -26,8 +26,14 @@ public class AppUserClaimsPrincipalFactory
     {
         var principal = await base.CreateAsync(user);
 
-        ((ClaimsIdentity)principal.Identity!).AddClaim(
-            new Claim(ClaimTipuri.TenantId, user.TenantId.ToString()));
+        // PlatformOwner (vezi RoluriGlobale.PlatformOwner) are TenantId = null — nu
+        // primește deloc claim-ul, deci ICurrentUserContext.TenantId rămâne null (TryParse
+        // eșuează pe absența claim-ului, la fel ca pe unul invalid).
+        if (user.TenantId.HasValue)
+        {
+            ((ClaimsIdentity)principal.Identity!).AddClaim(
+                new Claim(ClaimTipuri.TenantId, user.TenantId.Value.ToString()));
+        }
 
         var numeComplet = $"{user.Prenume} {user.Nume}".Trim();
         var numeAfisat = string.IsNullOrWhiteSpace(numeComplet) ? user.Email! : numeComplet;

@@ -1,0 +1,104 @@
+@page "/admin/tenanti/nou"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "PlatformOwner")]
+
+@using Microsoft.AspNetCore.Authorization
+@using ProiectLicenta.Application.AdministrarePlatforma
+
+@inject IPlatformAdminService PlatformAdminService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>Client nou</PageTitle>
+
+<h1>Client nou</h1>
+
+@if (linkInvitatie is not null)
+{
+    <div class="alert alert-success col-lg-6">
+        <p class="mb-2">
+            Tenant <strong>@numeTrimis</strong> creat cu succes. Trimite acest link către
+            <strong>@emailTrimis</strong>, ca să-și activeze contul de TenantAdmin:
+        </p>
+        <div class="input-group mb-2">
+            <input type="text" class="form-control" readonly value="@linkInvitatie" />
+            <button class="btn btn-outline-secondary" type="button" @onclick="CopiazaLink">Copiază link</button>
+        </div>
+        <a href="admin/tenanti" class="btn btn-link p-0">Înapoi la listă</a>
+    </div>
+}
+else
+{
+    @if (eroare is not null)
+    {
+        <div class="alert alert-danger col-lg-6">@eroare</div>
+    }
+
+    <EditForm Model="model" OnValidSubmit="Salveaza" FormName="creare-tenant" class="col-lg-6">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label">Nume organizație</label>
+            <InputText @bind-Value="model.NumeOrganizatie" class="form-control" />
+            <ValidationMessage For="() => model.NumeOrganizatie" class="text-danger" />
+        </div>
+
+        <hr />
+        <p class="text-muted">Primul TenantAdmin al noului tenant — primește o invitație pe email.</p>
+
+        <div class="mb-3">
+            <label class="form-label">Email</label>
+            <InputText @bind-Value="model.EmailAdmin" class="form-control" />
+            <ValidationMessage For="() => model.EmailAdmin" class="text-danger" />
+        </div>
+
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label">Prenume</label>
+                <InputText @bind-Value="model.PrenumeAdmin" class="form-control" />
+                <ValidationMessage For="() => model.PrenumeAdmin" class="text-danger" />
+            </div>
+            <div class="col mb-3">
+                <label class="form-label">Nume</label>
+                <InputText @bind-Value="model.NumeAdmin" class="form-control" />
+                <ValidationMessage For="() => model.NumeAdmin" class="text-danger" />
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Creează client</button>
+        <a href="admin/tenanti" class="btn btn-link">Renunță</a>
+    </EditForm>
+}
+
+@code {
+    private readonly TenantNouFormDto model = new();
+    private string? eroare;
+    private string? linkInvitatie;
+    private string? emailTrimis;
+    private string? numeTrimis;
+
+    private async Task Salveaza()
+    {
+        eroare = null;
+
+        var (succes, token, mesajEroare) = await PlatformAdminService.CreeazaTenantAsync(model);
+        if (!succes)
+        {
+            eroare = mesajEroare;
+            return;
+        }
+
+        emailTrimis = model.EmailAdmin;
+        numeTrimis = model.NumeOrganizatie;
+        linkInvitatie = $"{NavigationManager.BaseUri}invitatie/accepta?token={token}";
+    }
+
+    private async Task CopiazaLink()
+    {
+        if (linkInvitatie is not null)
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", linkInvitatie);
+        }
+    }
+}

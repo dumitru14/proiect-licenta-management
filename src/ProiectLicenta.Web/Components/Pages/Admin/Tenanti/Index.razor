@@ -1,0 +1,72 @@
+@page "/admin/tenanti"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "PlatformOwner")]
+
+@using Microsoft.AspNetCore.Authorization
+@using ProiectLicenta.Application.AdministrarePlatforma
+
+@inject IPlatformAdminService PlatformAdminService
+
+<PageTitle>Tenanți</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Tenanți</h1>
+    <a class="btn btn-primary" href="admin/tenanti/nou">+ Client nou</a>
+</div>
+
+@if (tenanti is null)
+{
+    <p><em>Se încarcă...</em></p>
+}
+else if (tenanti.Count == 0)
+{
+    <p class="text-muted">Niciun tenant momentan.</p>
+}
+else
+{
+    <div class="lin-card fade-in">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Nume</th>
+                        <th>Dată creare</th>
+                        <th>Utilizatori</th>
+                        <th>Proiecte</th>
+                        <th>Stare</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in tenanti)
+                    {
+                        <tr>
+                            <td>@t.Nume</td>
+                            <td>@t.DataCreare.ToString("dd.MM.yyyy")</td>
+                            <td>@t.NumarUtilizatori</td>
+                            <td>@t.NumarProiecte</td>
+                            <td>
+                                @if (t.EsteActiv)
+                                {
+                                    <span class="badge bg-success">Activ</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Inactiv</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<TenantAdminDto>? tenanti;
+
+    protected override async Task OnInitializedAsync()
+    {
+        tenanti = await PlatformAdminService.GetTenantiAsync();
+    }
+}

@@ -27,7 +27,8 @@ public static class DbSeeder
         var rolAdmin = CreateRol(RoluriGlobale.TenantAdmin);
         var rolManager = CreateRol(RoluriGlobale.ProjectManager);
         var rolMembru = CreateRol(RoluriGlobale.TeamMember);
-        await context.Roles.AddRangeAsync(rolAdmin, rolManager, rolMembru);
+        var rolPlatformOwner = CreateRol(RoluriGlobale.PlatformOwner);
+        await context.Roles.AddRangeAsync(rolAdmin, rolManager, rolMembru, rolPlatformOwner);
 
         var tenantAcme = new Tenant { Nume = "Acme Software", Slug = "acme" };
         var tenantBeta = new Tenant { Nume = "Beta Studio", Slug = "beta" };
@@ -38,14 +39,34 @@ public static class DbSeeder
         var memberAcme = CreateUser(hasher, tenantAcme.Id, "membru@acme.test", "Maria", "Membru");
         var adminBeta = CreateUser(hasher, tenantBeta.Id, "admin@beta.test", "Bogdan", "Admin");
         var memberBeta = CreateUser(hasher, tenantBeta.Id, "membru@beta.test", "Bianca", "Membru");
-        await context.Users.AddRangeAsync(adminAcme, pmAcme, memberAcme, adminBeta, memberBeta);
+
+        // Cont unic PlatformOwner, fără tenant (TenantId = null) — construit direct, nu
+        // prin CreateUser (al cărui parametru tenantId e nenulabil, folosit de cei 5 useri
+        // de mai sus). Un singur cont e suficient pt. demonstrație.
+        var platformOwner = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            UserName = "owner@platforma.test",
+            NormalizedUserName = "OWNER@PLATFORMA.TEST",
+            Email = "owner@platforma.test",
+            NormalizedEmail = "OWNER@PLATFORMA.TEST",
+            EmailConfirmed = true,
+            Prenume = "Platform",
+            Nume = "Owner",
+            SecurityStamp = Guid.NewGuid().ToString("N")
+        };
+        platformOwner.PasswordHash = hasher.HashPassword(platformOwner, ParolaDemo);
+
+        await context.Users.AddRangeAsync(adminAcme, pmAcme, memberAcme, adminBeta, memberBeta, platformOwner);
 
         await context.UserRoles.AddRangeAsync(
             new IdentityUserRole<Guid> { UserId = adminAcme.Id, RoleId = rolAdmin.Id },
             new IdentityUserRole<Guid> { UserId = pmAcme.Id, RoleId = rolManager.Id },
             new IdentityUserRole<Guid> { UserId = memberAcme.Id, RoleId = rolMembru.Id },
             new IdentityUserRole<Guid> { UserId = adminBeta.Id, RoleId = rolAdmin.Id },
-            new IdentityUserRole<Guid> { UserId = memberBeta.Id, RoleId = rolMembru.Id });
+            new IdentityUserRole<Guid> { UserId = memberBeta.Id, RoleId = rolMembru.Id },
+            new IdentityUserRole<Guid> { UserId = platformOwner.Id, RoleId = rolPlatformOwner.Id });
 
         var dataInceput = DateTime.UtcNow.Date;
         var proiectDemo = new Proiect

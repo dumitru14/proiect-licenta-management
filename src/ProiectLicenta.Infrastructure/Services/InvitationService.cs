@@ -69,17 +69,44 @@ public class InvitationService : IInvitationService
         var tenantId = _currentUserContext.TenantId!.Value;
         var creatorUserId = _currentUserContext.UserId!.Value;
 
+        return await CreeazaInvitatieInternAsync(tenantId, creatorUserId, dto, verificaEmailGlobal: false);
+    }
+
+    public async Task<(bool Succes, string? Token, string? Eroare)> CreateForTenantAsync(Guid tenantId, InvitationFormDto dto)
+    {
+        // Fără _currentUserContext.TenantId — apelantul (PlatformOwner) n-are tenant
+        // propriu. UserId tot se citește din context: vine din claim-ul NameIdentifier,
+        // independent de tenant_id, deci e disponibil chiar și pentru PlatformOwner.
+        await _currentUserContext.AsigureazaInitializareAsync();
+        var creatorUserId = _currentUserContext.UserId;
+
+        return await CreeazaInvitatieInternAsync(tenantId, creatorUserId, dto, verificaEmailGlobal: true);
+    }
+
+    /// <summary>
+    /// Logica comună de creare a unei invitații. Cu <paramref name="verificaEmailGlobal"/>
+    /// true (PlatformOwner, tenant nou-creat), verificările de unicitate ignoră
+    /// TenantId-ul — nici ApplicationUser, nici Invitation nu implementează ITenantEntity
+    /// (vezi decizii-arhitecturale.md #2), deci nu există niciun filtru global de tenant
+    /// de ocolit aici, doar predicatul explicit "&& TenantId == tenantId" de mai jos, pe
+    /// care îl omitem.
+    /// </summary>
+    private async Task<(bool Succes, string? Token, string? Eroare)> CreeazaInvitatieInternAsync(
+        Guid tenantId, Guid? creatorUserId, InvitationFormDto dto, bool verificaEmailGlobal)
+    {
         var emailNormalizat = dto.Email.Trim().ToUpperInvariant();
 
         var existaUtilizator = await _context.Users
-            .AnyAsync(u => u.TenantId == tenantId && u.NormalizedEmail == emailNormalizat);
+            .AnyAsync(u => (verificaEmailGlobal || u.TenantId == tenantId) && u.NormalizedEmail == emailNormalizat);
         if (existaUtilizator)
         {
-            return (false, null, "Există deja un utilizator cu acest email în organizație.");
+            return (false, null, verificaEmailGlobal
+                ? "Există deja un cont cu acest email pe platformă."
+                : "Există deja un utilizator cu acest email în organizație.");
         }
 
         var existaInvitatiePendinte = await _context.Invitatii
-            .AnyAsync(i => i.TenantId == tenantId && i.Status == StatusInvitatie.Pending
+            .AnyAsync(i => (verificaEmailGlobal || i.TenantId == tenantId) && i.Status == StatusInvitatie.Pending
                 && i.Email.ToUpper() == emailNormalizat);
         if (existaInvitatiePendinte)
         {

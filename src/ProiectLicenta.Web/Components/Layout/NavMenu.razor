@@ -29,7 +29,10 @@
             </NavLink>
         </div>
 
-        <AuthorizeView>
+        @* Doar rolurile legate de un tenant — PlatformOwner n-are TenantId, deci aceste
+           pagini i-ar reda mereu goale (filtrul global de tenant). Nu-l mai trimitem
+           spre ele din meniu (vezi decizii-arhitecturale.md, decizia despre PlatformOwner). *@
+        <AuthorizeView Roles="TenantAdmin,ProjectManager,TeamMember">
             <Authorized>
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="proiecte">
@@ -63,6 +66,16 @@
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="invitatii">
                         <span class="nav-icon nav-icon-accent" aria-hidden="true">@IconaInvitatii</span> Invitații
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView Roles="PlatformOwner">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/tenanti">
+                        <span class="nav-icon nav-icon-accent" aria-hidden="true">@IconaTenanti</span> Tenanți
                     </NavLink>
                 </div>
             </Authorized>
@@ -133,6 +146,9 @@
 
     private static readonly MarkupString IconaInvitatii = new(
         """<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.5 3A1.5 1.5 0 0 0 1 4.5v.379l6.646 3.99a.75.75 0 0 0 .708 0L15 4.88V4.5A1.5 1.5 0 0 0 13.5 3h-11Z"/><path d="M15 6.107 8.79 9.827a1.75 1.75 0 0 1-1.58 0L1 6.107V11.5A1.5 1.5 0 0 0 2.5 13h11a1.5 1.5 0 0 0 1.5-1.5V6.107Z"/></svg>""");
+
+    private static readonly MarkupString IconaTenanti = new(
+        """<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 1.5A.5.5 0 0 1 2.5 1h6a.5.5 0 0 1 .5.5V6h4.5a.5.5 0 0 1 .5.5V14h.5a.5.5 0 0 1 0 1h-14a.5.5 0 0 1 0-1H2V1.5ZM9 6V2H3v11h6V6Zm1 1v6h4V7h-4ZM4 4h1v1H4V4Zm2 0h1v1H6V4ZM4 6.5h1v1H4v-1Zm2 0h1v1H6v-1ZM4 9h1v1H4V9Zm2 0h1v1H6V9Z"/></svg>""");
 
     protected override async Task OnInitializedAsync()
     {
