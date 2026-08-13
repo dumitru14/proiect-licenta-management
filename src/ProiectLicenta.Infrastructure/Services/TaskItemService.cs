@@ -126,12 +126,12 @@ public class TaskItemService : ITaskItemService
             return "Taskul nu a fost găsit.";
         }
 
-        // Statusul se schimbă doar cu drept de asignat pe task sau Owner pe proiect —
-        // verificat ÎNAINTE de orice modificare, ca să nu salvăm parțial (celelalte
-        // câmpuri) când respingem schimbarea de status.
-        if (task.Status != dto.Status && !await PoateModificaOreSauStatusAsync(task.Id, task.ProiectId, modificatDe))
+        // Un Contributor neasignat pe task (și neOwner pe proiect) nu poate edita NIMIC pe
+        // task — nu doar statusul/orele, ca înainte. Verificat ÎNAINTE de orice modificare,
+        // ca să nu salvăm parțial când respingem cererea.
+        if (!await AreAccesCompletAsync(task.Id, task.ProiectId, modificatDe))
         {
-            return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot schimba statusul.";
+            return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot edita acest task.";
         }
 
         task.Titlu = dto.Titlu;
@@ -188,10 +188,12 @@ public class TaskItemService : ITaskItemService
     }
 
     /// <summary>
-    /// Condiția care deblochează editarea orei lucrate/statusului: apelantul e asignat pe
-    /// task, SAU e Owner pe proiectul taskului.
+    /// Condiția care deblochează accesul complet la task: apelantul e asignat pe task,
+    /// SAU e Owner pe proiectul taskului. Folosită atât pentru editare (orice câmp), cât
+    /// și pentru vizualizarea/editarea dependențelor, resurselor, orelor și comentariilor
+    /// — vezi ITaskItemService.AreAccesCompletAsync.
     /// </summary>
-    private async Task<bool> PoateModificaOreSauStatusAsync(Guid taskId, Guid proiectId, Guid userId)
+    private async Task<bool> AreAccesCompletAsync(Guid taskId, Guid proiectId, Guid userId)
     {
         var esteAsignat = await _context.AsignatiTaskuri
             .AnyAsync(a => a.TaskItemId == taskId && a.UtilizatorId == userId);
@@ -204,7 +206,7 @@ public class TaskItemService : ITaskItemService
             r.ProiectId == proiectId && r.UtilizatorId == userId && r.Rol == RolProiectTip.Owner);
     }
 
-    public async Task<bool> PoateModificaOreSauStatusAsync(Guid taskId)
+    public async Task<bool> AreAccesCompletAsync(Guid taskId)
     {
         await _currentUserContext.AsigureazaInitializareAsync();
         var userId = _currentUserContext.UserId!.Value;
@@ -214,7 +216,7 @@ public class TaskItemService : ITaskItemService
             .Select(t => t.ProiectId)
             .FirstOrDefaultAsync();
 
-        return await PoateModificaOreSauStatusAsync(taskId, proiectId, userId);
+        return await AreAccesCompletAsync(taskId, proiectId, userId);
     }
 
     public async Task<string?> ActualizeazaProgramareAsync(Guid taskId, DateTime dataInceput, DateTime dataScadenta)
@@ -255,7 +257,7 @@ public class TaskItemService : ITaskItemService
             return "Taskul nu a fost găsit.";
         }
 
-        if (task.Status != statusNou && !await PoateModificaOreSauStatusAsync(taskId, task.ProiectId, modificatDe))
+        if (task.Status != statusNou && !await AreAccesCompletAsync(taskId, task.ProiectId, modificatDe))
         {
             return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot schimba statusul.";
         }
@@ -338,10 +340,22 @@ public class TaskItemService : ITaskItemService
     {
         await _currentUserContext.AsigureazaInitializareAsync();
         var tenantId = _currentUserContext.TenantId!.Value;
+        var userId = _currentUserContext.UserId!.Value;
 
         if (predecesorTaskId == succesorTaskId)
         {
             return "Un task nu poate depinde de el însuși.";
+        }
+
+        // Dependența se adaugă din pagina taskului succesor ("acest task depinde de...") —
+        // accesul complet pe ACEL task guvernează, la fel ca la editarea celorlalte câmpuri.
+        var proiectId = await _context.Taskuri
+            .Where(t => t.Id == succesorTaskId)
+            .Select(t => t.ProiectId)
+            .FirstOrDefaultAsync();
+        if (!await AreAccesCompletAsync(succesorTaskId, proiectId, userId))
+        {
+            return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot adăuga dependențe.";
         }
 
         var existaDeja = await _context.DependenteTaskuri.AnyAsync(d =>
@@ -364,18 +378,33 @@ public class TaskItemService : ITaskItemService
         return null;
     }
 
-    public async Task RemoveDependencyAsync(Guid dependencyId)
+    public async Task<string?> RemoveDependencyAsync(Guid dependencyId)
     {
         await _currentUserContext.AsigureazaInitializareAsync();
+        var userId = _currentUserContext.UserId!.Value;
 
-        var dependenta = await _context.DependenteTaskuri.FirstOrDefaultAsync(d => d.Id == dependencyId);
+        var dependenta = await _context.DependenteTaskuri
+            .Include(d => d.PredecesorTask)
+            .Include(d => d.SuccesorTask)
+            .FirstOrDefaultAsync(d => d.Id == dependencyId);
         if (dependenta is null)
         {
-            return;
+            return null;
+        }
+
+        // Ștergerea poate porni din pagina oricăruia dintre cele două taskuri legate
+        // (secțiunea "Acest task depinde de" SAU "Blochează") — accesul complet pe
+        // ORICARE dintre ele e suficient.
+        var areAcces = await AreAccesCompletAsync(dependenta.PredecesorTaskId, dependenta.PredecesorTask.ProiectId, userId)
+            || await AreAccesCompletAsync(dependenta.SuccesorTaskId, dependenta.SuccesorTask.ProiectId, userId);
+        if (!areAcces)
+        {
+            return "Doar persoanele asignate pe unul din cele două taskuri sau Owner-ul proiectului pot șterge dependența.";
         }
 
         _context.DependenteTaskuri.Remove(dependenta);
         await _context.SaveChangesAsync();
+        return null;
     }
 
     /// <summary>

@@ -13,11 +13,13 @@ public class TaskCommentService : ITaskCommentService
 
     private readonly AppDbContext _context;
     private readonly ICurrentUserContext _currentUserContext;
+    private readonly ITaskItemService _taskItemService;
 
-    public TaskCommentService(AppDbContext context, ICurrentUserContext currentUserContext)
+    public TaskCommentService(AppDbContext context, ICurrentUserContext currentUserContext, ITaskItemService taskItemService)
     {
         _context = context;
         _currentUserContext = currentUserContext;
+        _taskItemService = taskItemService;
     }
 
     public async Task<List<TaskCommentDto>> GetByTaskAsync(Guid taskId)
@@ -43,6 +45,11 @@ public class TaskCommentService : ITaskCommentService
         await _currentUserContext.AsigureazaInitializareAsync();
         var tenantId = _currentUserContext.TenantId!.Value;
         var userId = _currentUserContext.UserId!.Value;
+
+        if (!await _taskItemService.AreAccesCompletAsync(taskId))
+        {
+            return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot adăuga comentarii.";
+        }
 
         if (string.IsNullOrWhiteSpace(continut))
         {

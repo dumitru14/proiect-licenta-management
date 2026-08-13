@@ -32,8 +32,14 @@ public interface ITaskItemService
     /// </summary>
     Task<string?> ActualizeazaStatusAsync(Guid taskId, StatusTask statusNou);
 
-    /// <summary>True dacă apelantul curent e asignat pe task sau Owner pe proiectul taskului — condiția care deblochează editarea orei lucrate/statusului.</summary>
-    Task<bool> PoateModificaOreSauStatusAsync(Guid taskId);
+    /// <summary>
+    /// True dacă apelantul curent e asignat pe task sau Owner pe proiectul taskului —
+    /// condiția care deblochează accesul complet la task: editarea lui (orice câmp, nu
+    /// doar oră/status), plus vizualizarea și editarea dependențelor, resurselor alocate,
+    /// orelor lucrate și comentariilor. Un Contributor neasignat (și nici Owner) vede doar
+    /// titlu/descriere/status/dată, fără nimic altceva, și nu poate edita nimic pe task.
+    /// </summary>
+    Task<bool> AreAccesCompletAsync(Guid taskId);
 
     Task SoftDeleteAsync(Guid taskId);
 
@@ -45,5 +51,6 @@ public interface ITaskItemService
     Task<string?> AddDependencyAsync(
         Guid predecesorTaskId, Guid succesorTaskId, TipDependentaTask tip, int intarziereZile);
 
-    Task RemoveDependencyAsync(Guid dependencyId);
+    /// <summary>Null = succes; altfel mesaj de eroare (apelant fără acces complet pe niciunul din cele două taskuri legate).</summary>
+    Task<string?> RemoveDependencyAsync(Guid dependencyId);
 }

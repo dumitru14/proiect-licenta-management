@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProiectLicenta.Application.Common.Interfaces;
 using ProiectLicenta.Application.Resurse;
+using ProiectLicenta.Application.Taskuri;
 using ProiectLicenta.Domain.Entities;
 using ProiectLicenta.Infrastructure.Data;
 
@@ -10,11 +11,13 @@ public class ResursaService : IResursaService
 {
     private readonly AppDbContext _context;
     private readonly ICurrentUserContext _currentUserContext;
+    private readonly ITaskItemService _taskItemService;
 
-    public ResursaService(AppDbContext context, ICurrentUserContext currentUserContext)
+    public ResursaService(AppDbContext context, ICurrentUserContext currentUserContext, ITaskItemService taskItemService)
     {
         _context = context;
         _currentUserContext = currentUserContext;
+        _taskItemService = taskItemService;
     }
 
     public async Task<List<ResursaDto>> GetResurseTenantCurentAsync()
@@ -148,6 +151,11 @@ public class ResursaService : IResursaService
         await _currentUserContext.AsigureazaInitializareAsync();
         var tenantId = _currentUserContext.TenantId!.Value;
 
+        if (!await _taskItemService.AreAccesCompletAsync(taskId))
+        {
+            return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot aloca resurse.";
+        }
+
         if (cantitate <= 0)
         {
             return "Cantitatea alocată trebuie să fie pozitivă.";
@@ -179,17 +187,23 @@ public class ResursaService : IResursaService
         return null;
     }
 
-    public async Task RemoveAlocareAsync(Guid alocareId)
+    public async Task<string?> RemoveAlocareAsync(Guid alocareId)
     {
         await _currentUserContext.AsigureazaInitializareAsync();
 
         var alocare = await _context.TaskResurse.FirstOrDefaultAsync(tr => tr.Id == alocareId);
         if (alocare is null)
         {
-            return;
+            return null;
+        }
+
+        if (!await _taskItemService.AreAccesCompletAsync(alocare.TaskItemId))
+        {
+            return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot șterge alocări.";
         }
 
         _context.TaskResurse.Remove(alocare);
         await _context.SaveChangesAsync();
+        return null;
     }
 }

@@ -18,5 +18,6 @@ public interface IResursaService
     /// <summary>Costul estimat (cantitate * CostPerUnitate al resursei) e calculat aici, nu în UI.</summary>
     Task<string?> AlocaResursaAsync(Guid taskId, Guid resursaId, decimal cantitate);
 
-    Task RemoveAlocareAsync(Guid alocareId);
+    /// <summary>Null = succes; altfel mesaj de eroare (apelant fără acces complet pe task).</summary>
+    Task<string?> RemoveAlocareAsync(Guid alocareId);
 }

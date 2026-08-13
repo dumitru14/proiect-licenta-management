@@ -37,6 +37,10 @@ else
     {
         <div class="alert alert-info">Ai doar drepturi de vizualizare (Viewer) pe acest proiect.</div>
     }
+    @if (!areAccesComplet)
+    {
+        <div class="alert alert-info">Nu ești asignat pe acest task — vezi doar titlul, descrierea, statusul și datele. Restul detaliilor (dependențe, resurse, ore lucrate, comentarii) sunt vizibile doar pentru persoanele asignate sau pentru Owner-ul proiectului.</div>
+    }
 
     @if (eroareSalvare is not null)
     {
@@ -46,7 +50,7 @@ else
     <EditForm Model="model" OnValidSubmit="Salveaza" FormName="editare-task" class="col-lg-7">
         <DataAnnotationsValidator />
         <ValidationSummary class="text-danger" />
-        <fieldset disabled="@(!poateEdita)">
+        <fieldset disabled="@(!poateEdita || !areAccesComplet)">
             <div class="mb-3">
                 <label class="form-label">Titlu</label>
                 <InputText @bind-Value="model.Titlu" class="form-control" />
@@ -72,56 +76,62 @@ else
             <div class="row">
                 <div class="col mb-3">
                     <label class="form-label">Status</label>
-                    <InputSelect @bind-Value="model.Status" @bind-Value:after="ActualizeazaProcentDupaStatus" class="form-select" disabled="@(!poateModificaOreSauStatus)">
+                    <InputSelect @bind-Value="model.Status" @bind-Value:after="ActualizeazaProcentDupaStatus" class="form-select" disabled="@(!areAccesComplet)">
                         @foreach (var s in Enum.GetValues<StatusTask>())
                         {
                             <option value="@s">@s.LaEticheta()</option>
                         }
                     </InputSelect>
-                    @if (poateEdita && !poateModificaOreSauStatus)
+                    @if (poateEdita && !areAccesComplet)
                     {
                         <div class="form-text">Doar persoanele asignate pe acest task sau Owner-ul proiectului pot schimba statusul.</div>
                     }
                 </div>
-                <div class="col mb-3">
-                    <label class="form-label">Prioritate</label>
-                    <InputSelect @bind-Value="model.Prioritate" class="form-select">
-                        @foreach (var p in Enum.GetValues<Prioritate>())
+                @if (areAccesComplet)
+                {
+                    <div class="col mb-3">
+                        <label class="form-label">Prioritate</label>
+                        <InputSelect @bind-Value="model.Prioritate" class="form-select">
+                            @foreach (var p in Enum.GetValues<Prioritate>())
+                            {
+                                <option value="@p">@p.LaEticheta()</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col mb-3">
+                        <label class="form-label">% Finalizare</label>
+                        <InputNumber @bind-Value="model.ProcentFinalizare" class="form-control" disabled="@(model.Status != StatusTask.Blocat)" />
+                        @if (model.Status != StatusTask.Blocat)
                         {
-                            <option value="@p">@p.LaEticheta()</option>
+                            <div class="form-text">Urmărește automat statusul — editabil doar când taskul e Blocat.</div>
                         }
-                    </InputSelect>
-                </div>
-                <div class="col mb-3">
-                    <label class="form-label">% Finalizare</label>
-                    <InputNumber @bind-Value="model.ProcentFinalizare" class="form-control" disabled="@(model.Status != StatusTask.Blocat)" />
-                    @if (model.Status != StatusTask.Blocat)
-                    {
-                        <div class="form-text">Urmărește automat statusul — editabil doar când taskul e Blocat.</div>
-                    }
-                </div>
+                    </div>
+                }
             </div>
 
-            <div class="row">
-                <div class="col mb-3">
-                    <label class="form-label">Asignați</label>
-                    <InputSelect @bind-Value="asignatiSelectati" class="form-select" multiple size="4">
-                        @foreach (var m in membriProiect)
-                        {
-                            <option value="@m.UtilizatorId">@m.NumeComplet</option>
-                        }
-                    </InputSelect>
-                    <div class="form-text">Ține Ctrl (sau Cmd) apăsat pentru a selecta mai mulți membri.</div>
+            @if (areAccesComplet)
+            {
+                <div class="row">
+                    <div class="col mb-3">
+                        <label class="form-label">Asignați</label>
+                        <InputSelect @bind-Value="asignatiSelectati" class="form-select" multiple size="4">
+                            @foreach (var m in membriProiect)
+                            {
+                                <option value="@m.UtilizatorId">@m.NumeComplet</option>
+                            }
+                        </InputSelect>
+                        <div class="form-text">Ține Ctrl (sau Cmd) apăsat pentru a selecta mai mulți membri.</div>
+                    </div>
+                    <div class="col mb-3">
+                        <label class="form-label">Ore estimate</label>
+                        <InputNumber @bind-Value="model.OreEstimate" class="form-control" />
+                    </div>
                 </div>
-                <div class="col mb-3">
-                    <label class="form-label">Ore estimate</label>
-                    <InputNumber @bind-Value="model.OreEstimate" class="form-control" />
-                </div>
-            </div>
+            }
 
         </fieldset>
 
-        @if (poateEdita)
+        @if (poateEdita && areAccesComplet)
         {
             <button type="submit" class="btn btn-primary">Salvează</button>
             <button type="button" class="btn btn-outline-danger" @onclick="StergeTask">Șterge task</button>
@@ -130,6 +140,8 @@ else
         <a href="proiecte/@ProiectId#taskuri-lista" class="btn btn-link">Înapoi la taskuri</a>
     </EditForm>
 
+    @if (areAccesComplet)
+    {
     <hr class="my-4" />
     <h4>Dependențe</h4>
 
@@ -213,7 +225,10 @@ else
             </div>
         </div>
     }
+    }
 
+    @if (areAccesComplet)
+    {
     <hr class="my-4" />
     <h4>Resurse alocate</h4>
 
@@ -270,7 +285,10 @@ else
             </div>
         </div>
     }
+    }
 
+    @if (areAccesComplet)
+    {
     <hr class="my-4" />
     <h4>Ore lucrate</h4>
 
@@ -291,7 +309,7 @@ else
                             <span class="text-muted"> (@w.Descriere)</span>
                         }
                     </span>
-                    @if (poateModificaOreSauStatus)
+                    @if (areAccesComplet)
                     {
                         <button class="btn btn-sm btn-outline-danger" @onclick="() => StergeWorkLog(w.Id)">Șterge</button>
                     }
@@ -301,17 +319,12 @@ else
         <p class="col-lg-7 text-end fw-semibold">Total lucrat: @totalOreLucrate.ToString("0.##") h</p>
     }
 
-    @if (poateEdita && !poateModificaOreSauStatus)
-    {
-        <div class="alert alert-info py-2 col-lg-7">Doar persoanele asignate pe acest task sau Owner-ul proiectului pot loga ore.</div>
-    }
-
     @if (eroareOreLucrate is not null)
     {
         <div class="alert alert-warning py-2 col-lg-7">@eroareOreLucrate</div>
     }
 
-    @if (poateModificaOreSauStatus)
+    @if (areAccesComplet)
     {
         <div class="col-lg-7 lin-card p-3">
             <h6>Loghează ore</h6>
@@ -338,7 +351,10 @@ else
             </EditForm>
         </div>
     }
+    }
 
+    @if (areAccesComplet)
+    {
     <hr class="my-4" />
     <h4>Comentarii</h4>
 
@@ -380,6 +396,7 @@ else
             <button class="btn btn-secondary" @onclick="AdaugaComentariu">Adaugă comentariu</button>
         </div>
     }
+    }
 }
 
 @code {
@@ -391,7 +408,15 @@ else
 
     private bool seIncarca = true;
     private bool poateEdita;
-    private bool poateModificaOreSauStatus;
+
+    /// <summary>
+    /// Owner pe proiect SAU asignat pe acest task specific — condiția care deblochează
+    /// atât editarea completă, cât și vizualizarea dependențelor/resurselor/orelor/
+    /// comentariilor. Un Contributor (sau Viewer) neasignat vede doar titlu/descriere/
+    /// status/dată, fără nimic altceva — vezi ITaskItemService.AreAccesCompletAsync.
+    /// </summary>
+    private bool areAccesComplet;
+
     private string? eroareSalvare;
     private TaskItemDto? task;
     private readonly TaskItemFormDto model = new();
@@ -468,10 +493,9 @@ else
         await CurrentUserContext.AsigureazaInitializareAsync();
         currentUserId = CurrentUserContext.UserId!.Value;
 
-        // Owner-ul poate mereu; altfel, doar dacă e printre asignații acestui task
-        // specific — vezi punctul 2 din cerință (restricționare ore/status).
-        poateModificaOreSauStatus = rezultatModerare.Succeeded
-            || task.Asignati.Any(a => a.UtilizatorId == currentUserId);
+        // Sursă unică de adevăr, calculată server-side (nu redus la un simplu Owner-check
+        // local) — vezi ITaskItemService.AreAccesCompletAsync.
+        areAccesComplet = await TaskItemService.AreAccesCompletAsync(TaskId);
 
         model.Titlu = task.Titlu;
         model.Descriere = task.Descriere;
@@ -483,19 +507,25 @@ else
         model.OreEstimate = task.OreEstimate;
         model.AsignatiIds = task.Asignati.Select(a => a.UtilizatorId).ToList();
 
-        // Doar membrii cu rol pe ACEST proiect pot fi asignați — nu tot tenantul
-        // (vezi punctul 1 din cerință).
-        membriProiect = await ProiectService.GetMembriEchipaAsync(ProiectId);
-        taskuriDisponibile = await TaskItemService.GetTaskuriPentruSelectieAsync(ProiectId, TaskId);
+        // Fără acces complet, niciuna din interogările de mai jos nu se mai execută —
+        // datele restricționate (dependențe/resurse/ore/comentarii) nu ajung deloc la
+        // server-render-ul trimis către browser, nu doar că sunt ascunse vizual în markup.
+        if (areAccesComplet)
+        {
+            // Doar membrii cu rol pe ACEST proiect pot fi asignați — nu tot tenantul
+            // (vezi punctul 1 din cerință).
+            membriProiect = await ProiectService.GetMembriEchipaAsync(ProiectId);
+            taskuriDisponibile = await TaskItemService.GetTaskuriPentruSelectieAsync(ProiectId, TaskId);
 
-        await IncarcaDependenteAsync();
+            await IncarcaDependenteAsync();
 
-        resurseDisponibile = (await ResursaService.GetResurseTenantCurentAsync())
-            .Where(r => r.EsteActiva)
-            .ToList();
-        await IncarcaAlocariAsync();
-        await IncarcaOreLucrateAsync();
-        await IncarcaComentariiAsync();
+            resurseDisponibile = (await ResursaService.GetResurseTenantCurentAsync())
+                .Where(r => r.EsteActiva)
+                .ToList();
+            await IncarcaAlocariAsync();
+            await IncarcaOreLucrateAsync();
+            await IncarcaComentariiAsync();
+        }
 
         seIncarca = false;
     }
@@ -570,7 +600,7 @@ else
 
     private async Task StergeDependenta(Guid dependencyId)
     {
-        await TaskItemService.RemoveDependencyAsync(dependencyId);
+        eroareDependenta = await TaskItemService.RemoveDependencyAsync(dependencyId);
         await IncarcaDependenteAsync();
     }
 
@@ -596,7 +626,7 @@ else
 
     private async Task StergeAlocare(Guid alocareId)
     {
-        await ResursaService.RemoveAlocareAsync(alocareId);
+        eroareAlocare = await ResursaService.RemoveAlocareAsync(alocareId);
         await IncarcaAlocariAsync();
     }
 

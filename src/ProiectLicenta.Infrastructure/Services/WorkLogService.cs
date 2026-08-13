@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using ProiectLicenta.Application.Common.Interfaces;
 using ProiectLicenta.Application.Taskuri;
 using ProiectLicenta.Domain.Entities;
-using ProiectLicenta.Domain.Enums;
 using ProiectLicenta.Infrastructure.Data;
 
 namespace ProiectLicenta.Infrastructure.Services;
@@ -11,11 +10,13 @@ public class WorkLogService : IWorkLogService
 {
     private readonly AppDbContext _context;
     private readonly ICurrentUserContext _currentUserContext;
+    private readonly ITaskItemService _taskItemService;
 
-    public WorkLogService(AppDbContext context, ICurrentUserContext currentUserContext)
+    public WorkLogService(AppDbContext context, ICurrentUserContext currentUserContext, ITaskItemService taskItemService)
     {
         _context = context;
         _currentUserContext = currentUserContext;
+        _taskItemService = taskItemService;
     }
 
     public async Task<List<WorkLogDto>> GetWorkLogsByTaskAsync(Guid taskId)
@@ -57,7 +58,7 @@ public class WorkLogService : IWorkLogService
             return "Taskul nu a fost găsit.";
         }
 
-        if (!await PoateModificaOreleAsync(taskId, task.ProiectId, userId))
+        if (!await _taskItemService.AreAccesCompletAsync(taskId))
         {
             return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot loga ore.";
         }
@@ -81,7 +82,6 @@ public class WorkLogService : IWorkLogService
     public async Task<string?> DeleteAsync(Guid workLogId)
     {
         await _currentUserContext.AsigureazaInitializareAsync();
-        var userId = _currentUserContext.UserId!.Value;
 
         var workLog = await _context.WorkLogs.FirstOrDefaultAsync(w => w.Id == workLogId);
         if (workLog is null)
@@ -90,7 +90,7 @@ public class WorkLogService : IWorkLogService
         }
 
         var task = await _context.Taskuri.AsNoTracking().FirstOrDefaultAsync(t => t.Id == workLog.TaskItemId);
-        if (task is null || !await PoateModificaOreleAsync(workLog.TaskItemId, task.ProiectId, userId))
+        if (task is null || !await _taskItemService.AreAccesCompletAsync(workLog.TaskItemId))
         {
             return "Doar persoanele asignate pe acest task sau Owner-ul proiectului pot șterge ore.";
         }
@@ -101,19 +101,5 @@ public class WorkLogService : IWorkLogService
         _context.WorkLogs.Remove(workLog);
         await _context.SaveChangesAsync();
         return null;
-    }
-
-    /// <summary>Aceeași regulă ca TaskItemService.PoateModificaOreSauStatusAsync — apelantul e asignat pe task sau Owner pe proiect.</summary>
-    private async Task<bool> PoateModificaOreleAsync(Guid taskId, Guid proiectId, Guid userId)
-    {
-        var esteAsignat = await _context.AsignatiTaskuri
-            .AnyAsync(a => a.TaskItemId == taskId && a.UtilizatorId == userId);
-        if (esteAsignat)
-        {
-            return true;
-        }
-
-        return await _context.RoluriProiect.AnyAsync(r =>
-            r.ProiectId == proiectId && r.UtilizatorId == userId && r.Rol == RolProiectTip.Owner);
     }
 }
