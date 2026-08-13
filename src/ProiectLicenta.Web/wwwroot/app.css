@@ -310,3 +310,81 @@ h1:focus {
 .lin-stat-chip-value.lin-stat-warning { color: var(--lin-warning); }
 .lin-stat-chip-value.lin-stat-danger { color: var(--lin-danger); }
 .lin-stat-chip-value.lin-stat-info { color: var(--lin-info); }
+
+/* ==========================================================================
+   Listă de rânduri hairline-separate — folosită de widget-ul "Taskuri cu termen
+   apropiat" (Dashboard) și de pagina Alerte, ca alternativă la .list-group
+   Bootstrap (ale cărui variante contextuale, ex. list-group-item-warning, nu
+   sunt recolorate pt. tema închisă Linear și rămân galben-muștar nepotrivit).
+   ========================================================================== */
+.lin-list-group {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--lin-radius-md);
+    overflow: hidden;
+    border: 1px solid var(--lin-hairline);
+}
+
+.lin-list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--lin-space-md);
+    padding: var(--lin-space-sm) var(--lin-space-md);
+    background-color: var(--lin-surface-1);
+    cursor: pointer;
+}
+
+.lin-list-item + .lin-list-item {
+    border-top: 1px solid var(--lin-hairline);
+}
+
+/* Rând necitit — fundal ușor accentuat, nu culoarea de fundal Bootstrap
+   list-group-item-warning (nerecolorată pt. tema închisă). */
+.lin-list-item-necitit {
+    background-color: color-mix(in srgb, var(--lin-warning) 10%, var(--lin-surface-1));
+}
+
+/* ==========================================================================
+   Mini-sparkline (stat tiles Dashboard) — randat ca SVG static via MarkupString
+   (Home.razor.cs: SparklineSvg). Elementele injectate prin MarkupString nu
+   primesc atributul de scoping al CSS isolation Blazor, deci aceste reguli
+   TREBUIE să rămână globale (in app.css), nu într-un .razor.css scoped.
+   ========================================================================== */
+.sparkline-svg {
+    width: 64px;
+    height: 28px;
+    flex-shrink: 0;
+    overflow: visible;
+}
+
+.sparkline-line {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.sparkline-area {
+    stroke: none;
+    opacity: 0.3;
+}
+
+.sparkline-success .sparkline-line { stroke: var(--lin-success); }
+.sparkline-success .sparkline-area { fill: var(--lin-success); }
+.sparkline-warning .sparkline-line { stroke: var(--lin-warning); }
+.sparkline-warning .sparkline-area { fill: var(--lin-warning); }
+
+/* Iconițe colorate din sidebar (NavMenu) — svg injectat prin MarkupString, vezi
+   nota din NavMenu.razor.css. */
+.nav-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+/* Iconițe colorate pe stat tiles (Dashboard) — svg injectat prin MarkupString,
+   vezi nota din Home.razor.css. */
+.stat-tile-icon svg {
+    width: 15px;
+    height: 15px;
+}

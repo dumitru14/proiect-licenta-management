@@ -1,0 +1,168 @@
+@page "/cont/activeaza-2fa"
+
+@using System.ComponentModel.DataAnnotations
+@using System.Text
+@using Microsoft.AspNetCore.Identity
+@using ProiectLicenta.Application.Common.Interfaces
+@using ProiectLicenta.Domain.Entities
+@using QRCoder
+
+@inject UserManager<ApplicationUser> UserManager
+@inject ICurrentUserContext CurrentUserContext
+
+<PageTitle>Activează autentificarea în doi factori</PageTitle>
+
+<h1>Activează autentificarea în doi factori</h1>
+
+@if (dejaActivat)
+{
+    <div class="alert alert-info">
+        Autentificarea în doi factori este deja activă pe acest cont.
+    </div>
+    <a class="btn btn-link p-0" href="cont/profil">Înapoi la profil</a>
+}
+else if (activatCuSucces)
+{
+    <div class="alert alert-success">
+        Autentificarea în doi factori a fost activată. De acum, la autentificare ți se va cere și un cod din aplicație.
+    </div>
+    <a class="btn btn-link p-0" href="cont/profil">Înapoi la profil</a>
+}
+else
+{
+    <div class="col-lg-6">
+        <ol>
+            <li class="mb-3">
+                Instalează o aplicație de autenticator (Google Authenticator, Microsoft Authenticator, Authy) pe telefon, dacă nu ai deja una.
+            </li>
+            <li class="mb-3">
+                Scanează codul QR de mai jos, sau introdu manual cheia în aplicație:
+                <div class="my-2">
+                    <img src="@qrCodeDataUri" alt="Cod QR configurare 2FA" style="max-width:220px;" />
+                </div>
+                <code>@cheieFormatata</code>
+            </li>
+            <li class="mb-3">
+                Introdu codul din 6 cifre generat de aplicație, ca să confirmi configurarea:
+            </li>
+        </ol>
+
+        @if (eroare is not null)
+        {
+            <div class="alert alert-warning py-2">@eroare</div>
+        }
+
+        <EditForm EditContext="editContext" method="post" OnSubmit="ConfirmaAsync" FormName="activeaza-2fa">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+
+            <div class="mb-3">
+                <label class="form-label">Cod de verificare</label>
+                <InputText @bind-Value="Input!.Cod" class="form-control" autocomplete="one-time-code" inputmode="numeric" placeholder="123456" />
+                <ValidationMessage For="() => Input.Cod" class="text-danger" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">Confirmă și activează</button>
+            <a href="cont/profil" class="btn btn-link">Renunță</a>
+        </EditForm>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromForm]
+    private InputModel? Input { get; set; }
+
+    private EditContext editContext = default!;
+    private ApplicationUser? utilizator;
+    private string cheieFormatata = "";
+    private string qrCodeDataUri = "";
+    private bool dejaActivat;
+    private bool activatCuSucces;
+    private string? eroare;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        editContext = new EditContext(Input);
+
+        await CurrentUserContext.AsigureazaInitializareAsync();
+        var userId = CurrentUserContext.UserId!.Value;
+        utilizator = await UserManager.FindByIdAsync(userId.ToString());
+        if (utilizator is null)
+        {
+            return;
+        }
+
+        if (await UserManager.GetTwoFactorEnabledAsync(utilizator))
+        {
+            dejaActivat = true;
+            return;
+        }
+
+        // Cheia se generează o singură dată și rămâne stabilă între cererea GET (care
+        // arată codul QR) și POST-ul de confirmare — altfel codul din aplicație n-ar mai
+        // corespunde cheii verificate la submit.
+        var cheie = await UserManager.GetAuthenticatorKeyAsync(utilizator);
+        if (string.IsNullOrEmpty(cheie))
+        {
+            await UserManager.ResetAuthenticatorKeyAsync(utilizator);
+            cheie = await UserManager.GetAuthenticatorKeyAsync(utilizator);
+        }
+
+        cheieFormatata = FormateazaCheie(cheie!);
+        qrCodeDataUri = GenereazaQrCodeDataUri(utilizator.Email!, cheie!);
+    }
+
+    private async Task ConfirmaAsync()
+    {
+        eroare = null;
+        if (!editContext.Validate() || utilizator is null)
+        {
+            return;
+        }
+
+        var codCuratat = Input!.Cod.Replace(" ", "").Replace("-", "");
+        var esteValid = await UserManager.VerifyTwoFactorTokenAsync(
+            utilizator, TokenOptions.DefaultAuthenticatorProvider, codCuratat);
+
+        if (!esteValid)
+        {
+            eroare = "Codul introdus nu este valid. Verifică ora telefonului și încearcă din nou.";
+            return;
+        }
+
+        await UserManager.SetTwoFactorEnabledAsync(utilizator, true);
+        activatCuSucces = true;
+    }
+
+    private static string FormateazaCheie(string cheie)
+    {
+        var sb = new StringBuilder();
+        for (var i = 0; i < cheie.Length; i += 4)
+        {
+            sb.Append(cheie.AsSpan(i, Math.Min(4, cheie.Length - i)));
+            sb.Append(' ');
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static string GenereazaQrCodeDataUri(string email, string cheie)
+    {
+        var issuer = Uri.EscapeDataString("ProiectLicenta");
+        var label = Uri.EscapeDataString(email);
+        var otpauthUri = $"otpauth://totp/{issuer}:{label}?secret={cheie}&issuer={issuer}&digits=6";
+
+        using var qrGenerator = new QRCodeGenerator();
+        using var qrCodeData = qrGenerator.CreateQrCode(otpauthUri, QRCodeGenerator.ECCLevel.Q);
+        var qrCode = new PngByteQRCode(qrCodeData);
+        var bytes = qrCode.GetGraphic(10);
+        return $"data:image/png;base64,{Convert.ToBase64String(bytes)}";
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Codul e obligatoriu.")]
+        [StringLength(6, MinimumLength = 6, ErrorMessage = "Codul are 6 cifre.")]
+        public string Cod { get; set; } = "";
+    }
+}

@@ -94,6 +94,11 @@
             Logger.LogInformation("Utilizatorul {Email} s-a autentificat.", Input.Email);
             RedirectManager.RedirectTo(ReturnUrl);
         }
+        else if (result.RequiresTwoFactor)
+        {
+            var returnUrlText = Uri.EscapeDataString(ReturnUrl ?? "");
+            RedirectManager.RedirectTo($"Account/LoginWith2fa?rememberMe={Input.RememberMe}&returnUrl={returnUrlText}");
+        }
         else if (result.IsLockedOut)
         {
             errorMessage = "Contul este blocat temporar.";

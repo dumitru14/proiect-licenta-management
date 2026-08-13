@@ -68,10 +68,9 @@
     flex-shrink: 0;
 }
 
-.nav-icon svg {
-    width: 100%;
-    height: 100%;
-}
+/* .nav-icon svg mutat in app.css (global) — svg-ul e injectat prin MarkupString,
+   nu primeste atributul de scoping, deci o regula scoped aici nu s-ar potrivi
+   garantat (poate parea ca "merge" din intamplare, prin stretch de flex). */
 
 .nav-icon-primary {
     color: #828fff;

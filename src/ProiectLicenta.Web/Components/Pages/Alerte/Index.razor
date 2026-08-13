@@ -19,20 +19,34 @@
 }
 else if (alerte.Count == 0)
 {
-    <p class="text-muted">Nicio alertă momentan.</p>
+    <div class="lin-card text-center py-5 fade-in">
+        <div class="fs-1 mb-2">✓</div>
+        <p class="lin-muted mb-0">Nicio alertă momentan — totul e la zi.</p>
+    </div>
 }
 else
 {
-    <div class="list-group">
+    <div class="lin-stat-row mb-3">
+        <div class="lin-stat-chip">
+            <div class="lin-stat-chip-value">@alerte.Count</div>
+            <div class="lin-stat-chip-label">Total</div>
+        </div>
+        <div class="lin-stat-chip">
+            <div class="lin-stat-chip-value @(NumarNecitite > 0 ? "lin-stat-warning" : "")">@NumarNecitite</div>
+            <div class="lin-stat-chip-label">Necitite</div>
+        </div>
+    </div>
+
+    <div class="lin-list-group fade-in">
         @foreach (var a in alerte)
         {
-            <div class="list-group-item d-flex justify-content-between align-items-start @(a.EsteCitita ? "" : "list-group-item-warning")">
+            <div class="lin-list-item @(a.EsteCitita ? "" : "lin-list-item-necitit")" style="cursor:default;">
                 <div>
                     <div>
                         <span class="badge @TipCssClass(a.TipAlerta) me-2">@a.TipAlerta.LaEticheta()</span>
                         @a.Mesaj
                     </div>
-                    <div class="text-muted small">
+                    <div class="lin-muted small">
                         @a.DataDeclansare.ToString("dd.MM.yyyy HH:mm")
                         @if (a.ProiectNume is not null)
                         {
@@ -42,7 +56,7 @@ else
                 </div>
                 @if (!a.EsteCitita)
                 {
-                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => MarcheazaCitita(a.Id)">Marchează ca citită</button>
+                    <button class="btn btn-sm btn-outline-secondary flex-shrink-0" @onclick="() => MarcheazaCitita(a.Id)">Marchează ca citită</button>
                 }
             </div>
         }
@@ -52,6 +66,8 @@ else
 @code {
     private bool seIncarca = true;
     private List<AlertaDto> alerte = new();
+
+    private int NumarNecitite => alerte.Count(a => !a.EsteCitita);
 
     protected override async Task OnInitializedAsync()
     {

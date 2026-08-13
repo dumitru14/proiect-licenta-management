@@ -1,0 +1,97 @@
+@page "/Account/LoginWith2fa"
+@attribute [AllowAnonymous]
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using ProiectLicenta.Domain.Entities
+
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Verificare în doi pași</PageTitle>
+
+<div class="row justify-content-center login-content">
+    <div class="col-lg-5">
+        <h1 class="mb-4">Verificare în doi pași</h1>
+
+        <p class="text-muted mb-3">
+            Introdu codul din 6 cifre generat de aplicația de autenticator de pe telefon.
+        </p>
+
+        @if (errorMessage is not null)
+        {
+            <div class="alert alert-danger" role="alert">@errorMessage</div>
+        }
+
+        <EditForm EditContext="editContext" method="post" OnSubmit="ConfirmaAsync" FormName="login-2fa">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert" />
+
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="Input!.Cod" id="Input.Cod" class="form-control" autocomplete="one-time-code" inputmode="numeric" placeholder="123456" />
+                <label for="Input.Cod" class="form-label">Cod de verificare</label>
+                <ValidationMessage For="() => Input.Cod" class="text-danger" />
+            </div>
+
+            <button type="submit" class="w-100 btn btn-lg btn-primary">Confirmă</button>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private string? errorMessage;
+    private EditContext editContext = default!;
+    private ApplicationUser? utilizator;
+
+    [SupplyParameterFromQuery]
+    private bool RememberMe { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromForm]
+    private InputModel? Input { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        editContext = new EditContext(Input);
+
+        // Userul e citit din cookie-ul temporar de doi-factori (emis de PasswordSignInAsync
+        // când RequiresTwoFactor) — dacă lipsește, fie sesiunea a expirat, fie cineva a
+        // navigat direct aici fără să treacă prin Login. Nu are ce confirma.
+        utilizator = await SignInManager.GetTwoFactorAuthenticationUserAsync();
+        if (utilizator is null)
+        {
+            RedirectManager.RedirectTo("Account/Login");
+        }
+    }
+
+    private async Task ConfirmaAsync()
+    {
+        errorMessage = null;
+
+        if (!editContext.Validate())
+        {
+            return;
+        }
+
+        var codCuratat = Input!.Cod.Replace(" ", "").Replace("-", "");
+        var rezultat = await SignInManager.TwoFactorAuthenticatorSignInAsync(codCuratat, RememberMe, rememberClient: false);
+
+        if (rezultat.Succeeded)
+        {
+            RedirectManager.RedirectTo(ReturnUrl);
+            return;
+        }
+
+        errorMessage = rezultat.IsLockedOut ? "Contul este blocat temporar." : "Cod invalid.";
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Codul e obligatoriu.")]
+        public string Cod { get; set; } = "";
+    }
+}

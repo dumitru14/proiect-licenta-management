@@ -91,6 +91,40 @@ else
                 </EditForm>
             </div>
         </div>
+
+        <div class="col-lg-6">
+            <div class="lin-card p-3 mb-4">
+                <h5 class="mb-3">Securitate</h5>
+
+                @if (mesaj2fa is not null)
+                {
+                    <div class="alert @(succes2fa ? "alert-success" : "alert-warning") py-2">@mesaj2fa</div>
+                }
+
+                @if (esteActiv2fa)
+                {
+                    <p class="mb-3">Autentificarea în doi factori este <strong>activă</strong> pe acest cont.</p>
+
+                    <EditForm EditContext="editContextDezactivare2fa" method="post" OnSubmit="Dezactiveaza2faAsync" FormName="dezactiveaza-2fa">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="text-danger" />
+
+                        <div class="mb-3">
+                            <label class="form-label">Confirmă parola curentă pentru a dezactiva</label>
+                            <InputText type="password" @bind-Value="InputDezactivare2fa!.ParolaCurenta" class="form-control" autocomplete="current-password" />
+                            <ValidationMessage For="() => InputDezactivare2fa.ParolaCurenta" class="text-danger" />
+                        </div>
+
+                        <button type="submit" class="btn btn-outline-danger">Dezactivează autentificarea în doi factori</button>
+                    </EditForm>
+                }
+                else
+                {
+                    <p class="mb-3">Autentificarea în doi factori este <strong>dezactivată</strong>.</p>
+                    <a class="btn btn-primary" href="cont/activeaza-2fa">Activează autentificarea în doi factori</a>
+                }
+            </div>
+        </div>
     </div>
 }
 
@@ -110,14 +144,22 @@ else
     [SupplyParameterFromForm(FormName = "profil-parola")]
     private ParolaInputModel? InputParola { get; set; }
 
+    [SupplyParameterFromForm(FormName = "dezactiveaza-2fa")]
+    private Dezactivare2faInputModel? InputDezactivare2fa { get; set; }
+
     private EditContext editContextDate = default!;
     private EditContext editContextParola = default!;
+    private EditContext editContextDezactivare2fa = default!;
 
     private string? mesajDate;
     private bool succesDate;
 
     private string? mesajParola;
     private bool succesParola;
+
+    private bool esteActiv2fa;
+    private string? mesaj2fa;
+    private bool succes2fa;
 
     protected override async Task OnInitializedAsync()
     {
@@ -139,9 +181,16 @@ else
             }
         }
         InputParola ??= new();
+        InputDezactivare2fa ??= new();
 
         editContextDate = new EditContext(InputDate);
         editContextParola = new EditContext(InputParola);
+        editContextDezactivare2fa = new EditContext(InputDezactivare2fa);
+
+        if (utilizator is not null)
+        {
+            esteActiv2fa = await UserManager.GetTwoFactorEnabledAsync(utilizator);
+        }
     }
 
     private async Task SalveazaDateAsync()
@@ -205,6 +254,33 @@ else
         mesajParola = "Parola a fost schimbată.";
     }
 
+    private async Task Dezactiveaza2faAsync()
+    {
+        mesaj2fa = null;
+        if (utilizator is null || !editContextDezactivare2fa.Validate())
+        {
+            return;
+        }
+
+        var parolaCorecta = await UserManager.CheckPasswordAsync(utilizator, InputDezactivare2fa!.ParolaCurenta);
+        if (!parolaCorecta)
+        {
+            succes2fa = false;
+            mesaj2fa = "Parolă incorectă.";
+            return;
+        }
+
+        await UserManager.SetTwoFactorEnabledAsync(utilizator, false);
+        // Invalidăm și cheia — la o reactivare ulterioară userul trebuie să reconfigureze
+        // aplicația de autenticator de la zero, nu să refolosească o cheie deja expusă.
+        await UserManager.ResetAuthenticatorKeyAsync(utilizator);
+
+        InputDezactivare2fa.ParolaCurenta = "";
+        esteActiv2fa = false;
+        succes2fa = true;
+        mesaj2fa = "Autentificarea în doi factori a fost dezactivată.";
+    }
+
     private sealed class DateInputModel
     {
         [Required(ErrorMessage = "Prenumele e obligatoriu.")]
@@ -230,5 +306,12 @@ else
         [DataType(DataType.Password)]
         [Compare(nameof(ParolaNoua), ErrorMessage = "Parolele nu coincid.")]
         public string ConfirmaParolaNoua { get; set; } = "";
+    }
+
+    private sealed class Dezactivare2faInputModel
+    {
+        [Required(ErrorMessage = "Parola curentă e obligatorie.")]
+        [DataType(DataType.Password)]
+        public string ParolaCurenta { get; set; } = "";
     }
 }

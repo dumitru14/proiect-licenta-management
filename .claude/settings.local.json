@@ -76,7 +76,17 @@
       "Read(//c//**)",
       "Bash(command -v node)",
       "Bash(powershell -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { \\\\$_.Name -eq 'dotnet.exe' -and \\\\$_.CommandLine -like '*ProiectLicenta.Web*' } | Select-Object ProcessId | Format-Table -HideTableHeaders\" 2>&1)",
-      "Bash(powershell -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { \\\\$_.Name -eq 'dotnet.exe' -and \\\\$_.CommandLine -like '*ProiectLicenta.Web*' } | Select-Object -ExpandProperty ProcessId\" 2>&1)"
+      "Bash(powershell -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { \\\\$_.Name -eq 'dotnet.exe' -and \\\\$_.CommandLine -like '*ProiectLicenta.Web*' } | Select-Object -ExpandProperty ProcessId\" 2>&1)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5054 --max-time 2)",
+      "Bash(powershell -Command \"Get-Process -Id 18296 -ErrorAction SilentlyContinue\")",
+      "Bash(taskkill //F //PID 18296)",
+      "Bash(powershell -Command \"Get-Process -Name ProiectLicenta.Web -ErrorAction SilentlyContinue | Stop-Process -Force\")",
+      "Bash(dotnet add *)",
+      "Bash(mkdir -p \"C:\\\\Users\\\\Dumitru\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Dumitru-Desktop-licenta-toamna\\\\83ad07a2-124a-4616-90fa-9a9dab7e58dd\\\\scratchpad\\\\totp\")",
+      "Bash(dotnet new *)",
+      "Bash(ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/ProiectLicenta.Web/ProiectLicenta.Web.csproj --no-launch-profile)",
+      "Bash(python -c \"print\\('no python3'\\)\")",
+      "Bash(python3 *)"
     ]
   }
 }

@@ -28,10 +28,8 @@
     flex-shrink: 0;
 }
 
-.stat-tile-icon svg {
-    width: 15px;
-    height: 15px;
-}
+/* .stat-tile-icon svg mutat in app.css (global) — svg injectat prin MarkupString,
+   vezi nota din app.css despre CSS isolation si MarkupString. */
 
 .stat-tile-icon-primary {
     color: var(--lin-primary);
@@ -102,40 +100,9 @@
     padding-top: 4px;
 }
 
-.sparkline-svg {
-    width: 64px;
-    height: 28px;
-    flex-shrink: 0;
-    overflow: visible;
-}
-
-.sparkline-line {
-    fill: none;
-    stroke-width: 2.5;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-}
-
-.sparkline-area {
-    stroke: none;
-    opacity: 0.3;
-}
-
-.sparkline-success .sparkline-line {
-    stroke: var(--lin-success);
-}
-
-.sparkline-success .sparkline-area {
-    fill: var(--lin-success);
-}
-
-.sparkline-warning .sparkline-line {
-    stroke: var(--lin-warning);
-}
-
-.sparkline-warning .sparkline-area {
-    fill: var(--lin-warning);
-}
+/* .sparkline-* mutate in app.css (global) — SVG-ul e injectat prin MarkupString
+   (HTML brut din C#), deci nu primeste niciodata atributul de scoping al CSS
+   isolation; regulile scoped de aici nu s-ar fi potrivit niciodata cu el. */
 
 .stat-tile-sparkline-label {
     font-size: 0.7rem;
@@ -253,23 +220,5 @@
     pointer-events: none;
 }
 
-.lin-list-group {
-    display: flex;
-    flex-direction: column;
-    border-radius: var(--lin-radius-md);
-    overflow: hidden;
-    border: 1px solid var(--lin-hairline);
-}
-
-.lin-list-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: var(--lin-space-sm) var(--lin-space-md);
-    background-color: var(--lin-surface-1);
-    cursor: pointer;
-}
-
-.lin-list-item + .lin-list-item {
-    border-top: 1px solid var(--lin-hairline);
-}
+/* .lin-list-group / .lin-list-item mutate in app.css (global) — refolosite si de
+   pagina Alerte, nu doar de Dashboard. */
