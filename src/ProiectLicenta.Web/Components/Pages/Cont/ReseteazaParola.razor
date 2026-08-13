@@ -21,10 +21,6 @@
         {
             <div class="alert alert-danger">Link de resetare invalid. Cere unul nou din pagina "Am uitat parola?".</div>
         }
-        else if (parolaResetata)
-        {
-            <div class="alert alert-success">Parola a fost schimbată cu succes. Ești autentificat.</div>
-        }
         else
         {
             @if (eroare is not null)
@@ -64,7 +60,6 @@
     private InputModel? Input { get; set; }
 
     private EditContext editContext = default!;
-    private bool parolaResetata;
     private string? eroare;
 
     protected override void OnInitialized()
@@ -104,7 +99,11 @@
         await SignInManager.SignOutAsync();
         await SignInManager.SignInAsync(user, isPersistent: false);
 
-        parolaResetata = true;
+        // Redirect (nu doar afișare inline) — RedirectManager.RedirectTo forțează un
+        // reload real de browser, altfel NavMenu (circuit interactiv persistent, separat
+        // de acest request static) ar continua să arate sesiunea veche/neautentificată
+        // după SignIn-ul de mai sus. Vezi IdentityRedirectManager.
+        RedirectManager.RedirectTo("/");
     }
 
     private sealed class InputModel

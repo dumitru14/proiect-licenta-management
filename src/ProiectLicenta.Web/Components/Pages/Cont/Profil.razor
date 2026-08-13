@@ -8,6 +8,7 @@
 @inject UserManager<ApplicationUser> UserManager
 @inject SignInManager<ApplicationUser> SignInManager
 @inject ICurrentUserContext CurrentUserContext
+@inject NavigationManager NavigationManager
 
 <PageTitle>Profilul meu</PageTitle>
 
@@ -218,8 +219,12 @@ else
         // claim-urile) și reemite cookie-ul de autentificare, fără să delogheze userul.
         await SignInManager.RefreshSignInAsync(utilizator);
 
-        succesDate = true;
-        mesajDate = "Datele au fost actualizate.";
+        // Cookie-ul e corect acum, dar NavMenu (circuit interactiv persistent, separat de
+        // acest request static) nu-l vede fără un reload real de browser — aceeași cauză
+        // ca la Login/Accepta invitație/Resetează parola (vezi IdentityRedirectManager).
+        // Reload direct, nu doar setare de mesaj — pagina reîncărcată arată oricum datele
+        // noi în formular, mesajul "Datele au fost actualizate" nu mai apucă să se afișeze.
+        NavigationManager.NavigateTo("cont/profil", forceLoad: true);
     }
 
     private async Task SchimbaParolaAsync()
