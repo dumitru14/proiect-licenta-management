@@ -37,4 +37,16 @@ public class Invitation : BaseEntity
     public Proiect? Proiect { get; set; }
 
     public RolProiectTip? RolProiect { get; set; }
+
+    /// <summary>
+    /// True doar pt. invitația de "înființare tenant", creată de PlatformOwner pt. primul
+    /// TenantAdmin al unui tenant nou (vezi IInvitationService.CreateForTenantAsync).
+    /// Setat o singură dată, la creare — nu se derivă din rolul curent al lui CreatedBy,
+    /// pentru că ar rămâne corect chiar dacă rolurile userului creator s-ar schimba
+    /// ulterior. Pagina /invitatii a unui tenant exclude aceste invitații: au fost create
+    /// DE PlatformOwner PENTRU tenant, nu de cineva DIN tenant către altcineva — a le
+    /// afișa alături de invitațiile normale ar sugera greșit că un membru al tenantului
+    /// a invitat pe altcineva.
+    /// </summary>
+    public bool EsteInvitatiePlatforma { get; set; }
 }

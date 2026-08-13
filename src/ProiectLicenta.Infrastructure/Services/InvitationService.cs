@@ -33,9 +33,12 @@ public class InvitationService : IInvitationService
         var tenantId = _currentUserContext.TenantId!.Value;
 
         // Invitation nu are filtru global de tenant (vezi decizii-arhitecturale.md #2),
-        // deci filtrăm explicit aici.
+        // deci filtrăm explicit aici. Excludem invitațiile de platformă (EsteInvitatiePlatforma):
+        // au fost create DE PlatformOwner PENTRU acest tenant (la înființare), nu de cineva
+        // DIN tenant — a le arăta aici ar sugera greșit că un membru al organizației a
+        // invitat pe altcineva.
         return await _context.Invitatii
-            .Where(i => i.TenantId == tenantId)
+            .Where(i => i.TenantId == tenantId && !i.EsteInvitatiePlatforma)
             .OrderByDescending(i => i.CreatedAt)
             .Select(i => new InvitationDto
             {
@@ -69,7 +72,7 @@ public class InvitationService : IInvitationService
         var tenantId = _currentUserContext.TenantId!.Value;
         var creatorUserId = _currentUserContext.UserId!.Value;
 
-        return await CreeazaInvitatieInternAsync(tenantId, creatorUserId, dto, verificaEmailGlobal: false);
+        return await CreeazaInvitatieInternAsync(tenantId, creatorUserId, dto, estePlatformOwner: false);
     }
 
     public async Task<(bool Succes, string? Token, string? Eroare)> CreateForTenantAsync(Guid tenantId, InvitationFormDto dto)
@@ -80,33 +83,35 @@ public class InvitationService : IInvitationService
         await _currentUserContext.AsigureazaInitializareAsync();
         var creatorUserId = _currentUserContext.UserId;
 
-        return await CreeazaInvitatieInternAsync(tenantId, creatorUserId, dto, verificaEmailGlobal: true);
+        return await CreeazaInvitatieInternAsync(tenantId, creatorUserId, dto, estePlatformOwner: true);
     }
 
     /// <summary>
-    /// Logica comună de creare a unei invitații. Cu <paramref name="verificaEmailGlobal"/>
-    /// true (PlatformOwner, tenant nou-creat), verificările de unicitate ignoră
-    /// TenantId-ul — nici ApplicationUser, nici Invitation nu implementează ITenantEntity
-    /// (vezi decizii-arhitecturale.md #2), deci nu există niciun filtru global de tenant
-    /// de ocolit aici, doar predicatul explicit "&& TenantId == tenantId" de mai jos, pe
-    /// care îl omitem.
+    /// Logica comună de creare a unei invitații. Cu <paramref name="estePlatformOwner"/>
+    /// true (PlatformOwner, la înființarea unui tenant nou), verificările de unicitate
+    /// ignoră TenantId-ul — nici ApplicationUser, nici Invitation nu implementează
+    /// ITenantEntity (vezi decizii-arhitecturale.md #2), deci nu există niciun filtru
+    /// global de tenant de ocolit aici, doar predicatul explicit "&& TenantId == tenantId"
+    /// de mai jos, pe care îl omitem — și invitația rezultată e marcată
+    /// EsteInvitatiePlatforma, ca să nu apară pe /invitatii a noului tenant (vezi
+    /// GetInvitatiiTenantCurentAsync).
     /// </summary>
     private async Task<(bool Succes, string? Token, string? Eroare)> CreeazaInvitatieInternAsync(
-        Guid tenantId, Guid? creatorUserId, InvitationFormDto dto, bool verificaEmailGlobal)
+        Guid tenantId, Guid? creatorUserId, InvitationFormDto dto, bool estePlatformOwner)
     {
         var emailNormalizat = dto.Email.Trim().ToUpperInvariant();
 
         var existaUtilizator = await _context.Users
-            .AnyAsync(u => (verificaEmailGlobal || u.TenantId == tenantId) && u.NormalizedEmail == emailNormalizat);
+            .AnyAsync(u => (estePlatformOwner || u.TenantId == tenantId) && u.NormalizedEmail == emailNormalizat);
         if (existaUtilizator)
         {
-            return (false, null, verificaEmailGlobal
+            return (false, null, estePlatformOwner
                 ? "Există deja un cont cu acest email pe platformă."
                 : "Există deja un utilizator cu acest email în organizație.");
         }
 
         var existaInvitatiePendinte = await _context.Invitatii
-            .AnyAsync(i => (verificaEmailGlobal || i.TenantId == tenantId) && i.Status == StatusInvitatie.Pending
+            .AnyAsync(i => (estePlatformOwner || i.TenantId == tenantId) && i.Status == StatusInvitatie.Pending
                 && i.Email.ToUpper() == emailNormalizat);
         if (existaInvitatiePendinte)
         {
@@ -138,7 +143,8 @@ public class InvitationService : IInvitationService
             DataExpirare = DateTime.UtcNow.AddDays(ZileValabilitate),
             ProiectId = dto.ProiectId,
             RolProiect = dto.ProiectId.HasValue ? dto.RolProiect : null,
-            CreatedBy = creatorUserId
+            CreatedBy = creatorUserId,
+            EsteInvitatiePlatforma = estePlatformOwner
         };
         _context.Invitatii.Add(invitatie);
 

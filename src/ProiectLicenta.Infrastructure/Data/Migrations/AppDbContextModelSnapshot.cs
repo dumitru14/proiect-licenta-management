@@ -512,6 +512,9 @@ namespace ProiectLicenta.Infrastructure.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<bool>("EsteInvitatiePlatforma")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("EsteSters")
                         .HasColumnType("bit");
 
